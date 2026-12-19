@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "paper",
+      "ref": "NODE-texture-grain",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#a52a28",
+        "grainColor": "#dc4933",
+        "sampleSize": 1,
+        "threshold": 0,
+        "opacity": 0.43,
+        "seed": 457,
+        "offsetX": 0,
+        "offsetY": 0,
+        "softness": 1
+      }
+    },
+    {
+      "id": "wash",
+      "ref": "NODE-mask-noise",
+      "version": "1.1.0",
+      "props": {
+        "scale": 285,
+        "coverage": 0.54,
+        "softness": 0.65,
+        "detail": 0.63,
+        "seed": 6,
+        "offsetX": 0,
+        "offsetY": 0,
+        "stretch": 1,
+        "octaves": 7
+      }
+    },
+    {
+      "id": "print",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 0.32,
+        "blendMode": "soft-light",
+        "blendSpace": "srgb"
+      }
+    },
+    {
+      "id": "title",
+      "ref": "NODE-text",
+      "version": "1.0.0",
+      "props": {
+        "text": "The Unsent Letter",
+        "size": 98,
+        "color": "#fff0ce",
+        "font": "serif",
+        "weight": "normal",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "cover",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "screen",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "art",
+      "ref": "NODE-image-file",
+      "version": "1.0.0",
+      "props": {
+        "file": "assets/letter.png"
+      }
+    },
+    {
+      "id": "crop",
+      "ref": "NODE-transform",
+      "version": "1.0.0",
+      "props": {
+        "x": 8,
+        "y": 0,
+        "scale": 1.025,
+        "angle": 0,
+        "edges": "black"
+      }
+    },
+    {
+      "id": "ink",
+      "ref": "NODE-material-standard",
+      "version": "1.0.0",
+      "props": {
+        "color": "#ffffff",
+        "roughness": 1,
+        "metalness": 0
+      }
+    },
+    {
+      "id": "lens",
+      "ref": "NODE-camera-perspective",
+      "version": "1.0.0",
+      "props": {
+        "fov": 12,
+        "x": 0,
+        "y": 0,
+        "z": 10
+      }
+    },
+    {
+      "id": "studio",
+      "ref": "NODE-light-directional",
+      "version": "1.0.0",
+      "props": {
+        "color": "#fff5df",
+        "intensity": 1.8,
+        "fill": 2.55,
+        "x": 1,
+        "y": 1,
+        "z": 5
+      }
+    },
+    {
+      "id": "card",
+      "ref": "NODE-mesh-obj",
+      "version": "1.0.0",
+      "props": {
+        "file": "assets/card.obj",
+        "scale": 1.88,
+        "rotation": 90,
+        "pitch": 0,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "paper.layer",
+      "to": "print.background"
+    },
+    {
+      "from": "wash.layer",
+      "to": "print.foreground"
+    },
+    {
+      "from": "print.layer",
+      "to": "cover.background"
+    },
+    {
+      "from": "title.layer",
+      "to": "cover.foreground"
+    },
+    {
+      "from": "art.layer",
+      "to": "crop.source"
+    },
+    {
+      "from": "crop.layer",
+      "to": "ink.texture"
+    },
+    {
+      "from": "ink.material",
+      "to": "card.material"
+    },
+    {
+      "from": "cover.layer",
+      "to": "card.background"
+    },
+    {
+      "from": "lens.camera",
+      "to": "card.camera"
+    },
+    {
+      "from": "studio.light",
+      "to": "card.light"
+    }
+  ],
+  "timeline": [
+    {
+      "id": "reveal",
+      "ref": "ANM-rotate",
+      "version": "1.0.0",
+      "props": {
+        "start": 48,
+        "duration": 72,
+        "degrees": -90
+      },
+      "target": "card"
+    }
+  ],
+  "output": "card.layer"
+}

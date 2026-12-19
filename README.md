@@ -24,6 +24,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 
 ## Where to work
 
+- [Last Light](sample-project/last-light/README.md) builds a six-color pixel lighthouse from nodes. [The Unsent Letter](sample-project/unsent-letter/README.md) turns a PNG into an animated postcard. Follow its artwork setup on a fresh checkout. See [visual study findings](docs/TASKS/TASK-ORDER_VISUAL_SAMPLE_EXPLORATION.md#findings-and-priorities) for the next experiments.
 - [User Guide](USER_GUIDE.md) explains project folders, graph JSON, library references, CLI rendering and desktop editing.
 - [Node capabilities](docs/NODE_CAPABILITIES.md) maps supported properties to code and records the Orange Grain comparison. Open [Orange Grain](sample-project/orange-grain/scene.graph.json), [Film Wear](sample-project/film-wear/scene.graph.json), [Orbit](sample-project/orbit/scene.graph.json) or [Crystal](sample-project/crystal/scene.graph.json) with the desktop editor.
 - [Three.js and Fusion study](docs/STUDY/THREEJS_AND_FUSION_PROCEDURAL_NODES.md) compares their roles and recommends a focused property and feature model for the procedural node system.

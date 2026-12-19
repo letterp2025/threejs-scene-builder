@@ -1,0 +1,1269 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 640,
+    "height": 360,
+    "fps": 24,
+    "frames": 96
+  },
+  "nodes": [
+    {
+      "id": "stars",
+      "ref": "NODE-texture-grain",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#30245e",
+        "grainColor": "#c9587a",
+        "sampleSize": 4,
+        "threshold": 0.997,
+        "opacity": 1,
+        "seed": 71,
+        "offsetX": 0,
+        "offsetY": 0,
+        "softness": 0.001
+      }
+    },
+    {
+      "id": "violet",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#68377a",
+        "width": 640,
+        "height": 260,
+        "x": 0,
+        "y": -50,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "twilight",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "rose",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 640,
+        "height": 196,
+        "x": 0,
+        "y": -82,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "dusk",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "peach",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ff887a",
+        "width": 640,
+        "height": 152,
+        "x": 0,
+        "y": -104,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "sky",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "corona",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 48,
+        "height": 152,
+        "x": 116,
+        "y": -20,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "rim",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 80,
+        "height": 144,
+        "x": 116,
+        "y": -24,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "arc",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 104,
+        "height": 132,
+        "x": 116,
+        "y": -30,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "disc",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 120,
+        "height": 116,
+        "x": 116,
+        "y": -38,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "core",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 128,
+        "height": 100,
+        "x": 116,
+        "y": -46,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "sun1",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "sun2",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "sun3",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "sun",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "sunset",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "water",
+      "ref": "NODE-texture-grain",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#30245e",
+        "grainColor": "#68377a",
+        "sampleSize": 4,
+        "threshold": 0.927,
+        "opacity": 1,
+        "seed": 224,
+        "offsetX": 0,
+        "offsetY": 0,
+        "softness": 0.001
+      }
+    },
+    {
+      "id": "glints",
+      "ref": "NODE-pattern",
+      "version": "1.0.0",
+      "props": {
+        "style": "stripes",
+        "color": "#ff887a",
+        "backgroundColor": "#30245e",
+        "spacing": 8,
+        "angle": 90
+      }
+    },
+    {
+      "id": "near",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 32,
+        "height": 92,
+        "x": 116,
+        "y": -106,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "middle",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 64,
+        "height": 60,
+        "x": 116,
+        "y": -90,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "far",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 104,
+        "height": 28,
+        "x": 116,
+        "y": -74,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "path1",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "path",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "sea",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "waterline",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 640,
+        "height": 120,
+        "x": 0,
+        "y": -120,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "bay",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "normal",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "point",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 264,
+        "height": 88,
+        "x": -188,
+        "y": -136,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "rocks",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 240,
+        "height": 112,
+        "x": -200,
+        "y": -124,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "bluff",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 204,
+        "height": 132,
+        "x": -218,
+        "y": -114,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "headland",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 108,
+        "height": 144,
+        "x": -266,
+        "y": -108,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "cliff1",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "cliff2",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "cliff",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "foot",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 56,
+        "height": 56,
+        "x": -172,
+        "y": -24,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "shaft",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 48,
+        "height": 60,
+        "x": -172,
+        "y": 30,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "gallery",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 72,
+        "height": 12,
+        "x": -172,
+        "y": 62,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "lantern",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 40,
+        "height": 36,
+        "x": -172,
+        "y": 82,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "roof",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 56,
+        "height": 8,
+        "x": -172,
+        "y": 104,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "cap",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 32,
+        "height": 8,
+        "x": -172,
+        "y": 112,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "spire",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffffff",
+        "width": 8,
+        "height": 16,
+        "x": -172,
+        "y": 124,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "tower1",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "tower2",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "tower3",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "tower4",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "tower5",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "tower",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "coast",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "ink",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#151635",
+        "style": "solid",
+        "endColor": "#301532",
+        "angle": 0
+      }
+    },
+    {
+      "id": "silhouette",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "normal",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "lamp",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 32,
+        "height": 24,
+        "x": -172,
+        "y": 84,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "slit",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 8,
+        "height": 16,
+        "x": -164,
+        "y": 28,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "door",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ffdf94",
+        "width": 12,
+        "height": 28,
+        "x": -170,
+        "y": -34,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "beacon1",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "beacon",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "light",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "ledge",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 8,
+        "height": 52,
+        "x": -152,
+        "y": 30,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "base",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 8,
+        "height": 52,
+        "x": -148,
+        "y": -22,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "lintel",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 16,
+        "height": 8,
+        "x": -152,
+        "y": 104,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "rail",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 24,
+        "height": 8,
+        "x": -148,
+        "y": 64,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "trim1",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "trim2",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "trim",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "lighthouse",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "breaks",
+      "ref": "NODE-pattern",
+      "version": "1.0.0",
+      "props": {
+        "style": "stripes",
+        "color": "#ffffff",
+        "backgroundColor": "#000000",
+        "spacing": 4,
+        "angle": 90
+      }
+    },
+    {
+      "id": "swells",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#30245e",
+        "style": "solid",
+        "endColor": "#301532",
+        "angle": 0
+      }
+    },
+    {
+      "id": "waves",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "normal",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "wisp",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 124,
+        "height": 8,
+        "x": -26,
+        "y": 44,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "streak",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#c9587a",
+        "width": 64,
+        "height": 4,
+        "x": 16,
+        "y": 54,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "cloud",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "afterglow",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "tip",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "rectangle",
+        "color": "#ff887a",
+        "width": 8,
+        "height": 8,
+        "x": -172,
+        "y": 136,
+        "angle": 0,
+        "feather": 0
+      }
+    },
+    {
+      "id": "station",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "lighten",
+        "blendSpace": "linear"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "stars.layer",
+      "to": "twilight.background"
+    },
+    {
+      "from": "violet.layer",
+      "to": "twilight.foreground"
+    },
+    {
+      "from": "twilight.layer",
+      "to": "dusk.background"
+    },
+    {
+      "from": "rose.layer",
+      "to": "dusk.foreground"
+    },
+    {
+      "from": "dusk.layer",
+      "to": "sky.background"
+    },
+    {
+      "from": "peach.layer",
+      "to": "sky.foreground"
+    },
+    {
+      "from": "corona.layer",
+      "to": "sun1.background"
+    },
+    {
+      "from": "rim.layer",
+      "to": "sun1.foreground"
+    },
+    {
+      "from": "sun1.layer",
+      "to": "sun2.background"
+    },
+    {
+      "from": "arc.layer",
+      "to": "sun2.foreground"
+    },
+    {
+      "from": "sun2.layer",
+      "to": "sun3.background"
+    },
+    {
+      "from": "disc.layer",
+      "to": "sun3.foreground"
+    },
+    {
+      "from": "sun3.layer",
+      "to": "sun.background"
+    },
+    {
+      "from": "core.layer",
+      "to": "sun.foreground"
+    },
+    {
+      "from": "sun.layer",
+      "to": "sunset.foreground"
+    },
+    {
+      "from": "near.layer",
+      "to": "path1.background"
+    },
+    {
+      "from": "middle.layer",
+      "to": "path1.foreground"
+    },
+    {
+      "from": "path1.layer",
+      "to": "path.background"
+    },
+    {
+      "from": "far.layer",
+      "to": "path.foreground"
+    },
+    {
+      "from": "glints.layer",
+      "to": "sea.foreground"
+    },
+    {
+      "from": "path.layer",
+      "to": "sea.mask"
+    },
+    {
+      "from": "sunset.layer",
+      "to": "bay.background"
+    },
+    {
+      "from": "sea.layer",
+      "to": "bay.foreground"
+    },
+    {
+      "from": "waterline.layer",
+      "to": "bay.mask"
+    },
+    {
+      "from": "point.layer",
+      "to": "cliff1.background"
+    },
+    {
+      "from": "rocks.layer",
+      "to": "cliff1.foreground"
+    },
+    {
+      "from": "cliff1.layer",
+      "to": "cliff2.background"
+    },
+    {
+      "from": "bluff.layer",
+      "to": "cliff2.foreground"
+    },
+    {
+      "from": "cliff2.layer",
+      "to": "cliff.background"
+    },
+    {
+      "from": "headland.layer",
+      "to": "cliff.foreground"
+    },
+    {
+      "from": "foot.layer",
+      "to": "tower1.background"
+    },
+    {
+      "from": "shaft.layer",
+      "to": "tower1.foreground"
+    },
+    {
+      "from": "tower1.layer",
+      "to": "tower2.background"
+    },
+    {
+      "from": "gallery.layer",
+      "to": "tower2.foreground"
+    },
+    {
+      "from": "tower2.layer",
+      "to": "tower3.background"
+    },
+    {
+      "from": "lantern.layer",
+      "to": "tower3.foreground"
+    },
+    {
+      "from": "tower3.layer",
+      "to": "tower4.background"
+    },
+    {
+      "from": "roof.layer",
+      "to": "tower4.foreground"
+    },
+    {
+      "from": "tower4.layer",
+      "to": "tower5.background"
+    },
+    {
+      "from": "cap.layer",
+      "to": "tower5.foreground"
+    },
+    {
+      "from": "tower5.layer",
+      "to": "tower.background"
+    },
+    {
+      "from": "spire.layer",
+      "to": "tower.foreground"
+    },
+    {
+      "from": "cliff.layer",
+      "to": "coast.background"
+    },
+    {
+      "from": "tower.layer",
+      "to": "coast.foreground"
+    },
+    {
+      "from": "bay.layer",
+      "to": "silhouette.background"
+    },
+    {
+      "from": "ink.layer",
+      "to": "silhouette.foreground"
+    },
+    {
+      "from": "coast.layer",
+      "to": "silhouette.mask"
+    },
+    {
+      "from": "lamp.layer",
+      "to": "beacon1.background"
+    },
+    {
+      "from": "slit.layer",
+      "to": "beacon1.foreground"
+    },
+    {
+      "from": "beacon1.layer",
+      "to": "beacon.background"
+    },
+    {
+      "from": "door.layer",
+      "to": "beacon.foreground"
+    },
+    {
+      "from": "silhouette.layer",
+      "to": "light.background"
+    },
+    {
+      "from": "beacon.layer",
+      "to": "light.foreground"
+    },
+    {
+      "from": "ledge.layer",
+      "to": "trim1.background"
+    },
+    {
+      "from": "base.layer",
+      "to": "trim1.foreground"
+    },
+    {
+      "from": "trim1.layer",
+      "to": "trim2.background"
+    },
+    {
+      "from": "lintel.layer",
+      "to": "trim2.foreground"
+    },
+    {
+      "from": "trim2.layer",
+      "to": "trim.background"
+    },
+    {
+      "from": "rail.layer",
+      "to": "trim.foreground"
+    },
+    {
+      "from": "light.layer",
+      "to": "lighthouse.background"
+    },
+    {
+      "from": "trim.layer",
+      "to": "lighthouse.foreground"
+    },
+    {
+      "from": "swells.layer",
+      "to": "waves.background"
+    },
+    {
+      "from": "water.layer",
+      "to": "waves.foreground"
+    },
+    {
+      "from": "breaks.layer",
+      "to": "waves.mask"
+    },
+    {
+      "from": "waves.layer",
+      "to": "sea.background"
+    },
+    {
+      "from": "wisp.layer",
+      "to": "cloud.background"
+    },
+    {
+      "from": "streak.layer",
+      "to": "cloud.foreground"
+    },
+    {
+      "from": "sky.layer",
+      "to": "afterglow.background"
+    },
+    {
+      "from": "cloud.layer",
+      "to": "afterglow.foreground"
+    },
+    {
+      "from": "afterglow.layer",
+      "to": "sunset.background"
+    },
+    {
+      "from": "lighthouse.layer",
+      "to": "station.background"
+    },
+    {
+      "from": "tip.layer",
+      "to": "station.foreground"
+    }
+  ],
+  "timeline": [
+    {
+      "id": "ripples",
+      "ref": "ANM-grain-flicker",
+      "version": "1.0.0",
+      "props": {
+        "start": 0,
+        "duration": 96,
+        "seed": 5033185,
+        "interval": 16,
+        "range": 5,
+        "depth": 0
+      },
+      "target": "water"
+    }
+  ],
+  "output": "station.layer"
+}

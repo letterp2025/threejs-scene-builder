@@ -68,6 +68,11 @@ The [Orange Grain graph](../sample-project/orange-grain/scene.graph.json) captur
 
 The gradient and local contrast are close. The PNG has slightly more blue and less red variation. This comparison covers the finished look of one opaque frame. Compression, color conversion and the different noise generator limit what it establishes about the pixel formula. The graph holds peak strength throughout. It omits Fusion's expression and spline. All 26 modes rendered in a strip chart, with only Soft Light compared against a Resolve render.
 
+## Verified sample combinations
+
+- [Last Light](../sample-project/last-light/README.md) combines rectangles, masks, stripes and stepped grain. All 96 PNGs retained six colors and a 4 × 4 grid with the documented settings. Grain flicker offsets use integer output pixels. They do not snap to the grain sample size.
+- [The Unsent Letter](../sample-project/unsent-letter/README.md) routes an image through a static transform into a standard material on a UV-mapped OBJ card. Attach `ANM-rotate` to the mesh for a perspective turn. The image only exposes `file`. The transform has `angle` and neither shipped clip directly animates its 2D framing.
+
 ## Limits and priorities
 
 - **Available now** — Procedural layers, masks, opaque compositing, text, 2D effects, deterministic flakes, a perspective camera, directional lighting, standard material, texture input, primitive meshes and static OBJ faces. Angles are degrees. Positive X goes right and positive Y goes up in 2D. Gaussian radius is capped at 16 pixels. Browser font availability affects titles.

@@ -1,0 +1,10 @@
+# Unfolded 16:9 postcard, front facing +Z, full artwork UVs
+v -16 -9 0
+v 16 -9 0
+v 16 9 0
+v -16 9 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+f 1/1 2/2 3/3 4/4

@@ -1,7 +1,7 @@
 # Task Order: Visual Sample and Reference Exploration
 
 - **Task ID:** THREEJS-EXPLORATION-001
-- **Status:** Planned
+- **Status:** First exploration complete. Shared changes proposed separately.
 - **Last updated:** 2026-12-19
 
 ## Objective
@@ -35,7 +35,7 @@ Use lowercase kebab-case sample folder names. Keep one editable graph as the sam
 ## Reference-library use
 
 - Review the locally available private visual reference library when choosing a target. Keep downloaded videos, source images, captures, contact sheets, and private analysis in that library.
-- The School of Life: Romanticism entry currently has an overview only. Study selected passages and record timecodes and observed visual traits before describing the reference or planning a recreation.
+- Study selected passages and record timecodes and observed visual traits before describing a reference or planning a recreation. The initial Romanticism overview was supplemented with two passage reviews for The Unsent Letter.
 - Source rights for that study have not been checked. Use it for local analysis and create original visual assets. Do not copy its source media, captures, characters, or finished artwork into this public repository.
 - For any reference-led sample that is shared publicly, include its public source and creator, distinguish observed details from recreation choices, and check rights for any included assets.
 
@@ -84,18 +84,28 @@ These are candidate studies, not requirements to implement specific nodes. Promo
 - Do not move VPS-owned projects or duplicate library implementations into VPS.
 - Keep general animation curves, complete Fusion parity, and unsupported Three.js APIs within the existing roadmap boundaries.
 
+## Findings and priorities
+
+The first round paired two original coastal scenes. [Last Light](../../sample-project/last-light/README.md) draws a lighthouse from 73 nodes. [The Unsent Letter](../../sample-project/unsent-letter/README.md) uses 11 nodes and combines the reference and PNG studies. Both played through in Tauri and rendered at 24 fps through the CLI. The [study template](../../sample-project/STUDY_TEMPLATE.md) covers future comparisons.
+
+1. **Animate a 2D layer.** The letter can turn in 3D, but a straight push into the print needs time-varying transform controls. The lighthouse cloud could use the same motion. [Proposed task order](TASK-ORDER_2D_TRANSFORM_ANIMATION.md).
+2. **Explain clip compatibility in the editor.** The letter's crop has `angle`, while Rotate requires `rotation`. In Last Light the ripple clip needs the grain source's offset controls. Use track requirements to explain which instance to select before an edit fails. Investigate this with the motion task.
+3. **Consider grid-aware movement.** Last Light relies on six specific displacement samples. A step size in pixels could keep offsets aligned when timing changes. Try a second sprite or water study before expanding the grain schema.
+
+The first two studies required no new shared implementation. Keep the graphic choices in their graphs. Snow and film wear remain optional future studies. The original generated PNG and all rendered media stay local. The letter instructions include a tested fresh-checkout substitute using the first graph.
+
 ## Acceptance checks
 
-- [ ] A sample note template makes visual goal, reference source, reproduction steps, result, and observations easy to record.
-- [ ] At least two distinct visual studies are saved as project-owned graphs using existing library entries.
-- [ ] The sample set includes a pixel-art study and a School of Life-inspired reflective illustration study based on reviewed passages.
-- [ ] An original image-generation PNG is imported through `NODE-image-file`; the study records which layer transforms and animation controls work and any missing controls.
-- [ ] At least one study is guided by a cited visual reference and describes the traits being recreated.
-- [ ] The School of Life reference is analyzed at selected timecodes before its visual traits are documented, and no uncleared source media or captures are added to the public repository.
-- [ ] Each sample can be reopened in the desktop editor and rendered with the documented CLI command.
-- [ ] The sample notes separate confirmed limitations from ideas that still need testing.
-- [ ] Repeated needs are summarized into a prioritized list of proposed shared improvements, each linked to a study that demonstrates it.
-- [ ] Accepted feature proposals are tracked in separate implementation task orders before changes to the shared library or runtime begin.
+- [x] A sample note template makes visual goal, reference source, reproduction steps, result, and observations easy to record.
+- [x] At least two distinct visual studies are saved as project-owned graphs using existing library entries.
+- [x] The sample set includes a pixel-art study and a School of Life-inspired reflective illustration study based on reviewed passages.
+- [x] An original image-generation PNG is imported through `NODE-image-file`; the study records which layer transforms and animation controls work and any missing controls.
+- [x] At least one study is guided by a cited visual reference and describes the traits being recreated.
+- [x] The School of Life reference is analyzed at selected timecodes before its visual traits are documented, and no uncleared source media or captures are added to the public repository.
+- [x] Each sample can be reopened in the desktop editor and rendered with the documented CLI command.
+- [x] The sample notes separate confirmed limitations from ideas that still need testing.
+- [x] Repeated needs are summarized into a prioritized list of proposed shared improvements, each linked to a study that demonstrates it.
+- [x] Accepted feature proposals are tracked in separate implementation task orders before changes to the shared library or runtime begin.
 
 ## Related documents
 
