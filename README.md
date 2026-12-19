@@ -24,6 +24,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 
 ## Where to work
 
+- [User Guide](USER_GUIDE.md) explains project folders, graph JSON, library references, CLI rendering and desktop editing.
 - [Masked grain walkthrough](cli/README.md#grain-patches) builds soft patches of grain on black with three nodes or one reusable element.
 - [CLI and graph format](cli/README.md) covers discovery, connections, editing and rendering.
 - [Nodes](library/nodes/README.md) describe operations. [Elements](library/elements/README.md) combine them. [Animations](library/animations/README.md) drive exposed properties.

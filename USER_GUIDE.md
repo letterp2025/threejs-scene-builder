@@ -1,0 +1,114 @@
+# User Guide
+
+Three.js Scene Builder uses a project-owned JSON scene graph. Create a folder for a scene anywhere on your computer, then create a graph file inside it. The CLI and desktop editor both open and edit that same file.
+
+## What goes in the project folder?
+
+The graph file is the editable source for one scene. It stores:
+
+- Output settings: width, height, frames per second and frame count.
+- Node and element instances, including the property values chosen for each instance.
+- Links between node inputs and outputs.
+- Animation instances, their timing and the node or element they target.
+- The selected output layer.
+
+Referenced image files belong in the project folder too. Their paths are relative to the graph file. Preview images and frame sequences can also be saved there, usually in a separate `renders/` folder.
+
+For example:
+
+```text
+my-scene/
+  scene.graph.json
+  assets/
+    background.png
+  renders/
+```
+
+## What comes from the Scene Builder repo?
+
+The repo supplies the definitions and implementation used to interpret the graph:
+
+- **Nodes (`NODE`)** are individual operations, such as generating grain, loading an image or compositing layers.
+- **Elements (`ELM`)** are reusable arrangements of nodes and connections. Their manifests expose selected controls as properties on one project instance.
+- **Animations (`ANM`)** describe tracks that change properties over a range of frames.
+- The shared runtime validates and renders the graph through Three.js.
+
+The graph stores stable library IDs such as `ELM-noise-grain` and `NODE-mask-noise`, plus the version and values for each instance. It does not copy the library definitions or Three.js code into the project. An element's internal node arrangement stays in the library; the project stores values for the element's exposed controls.
+
+The graph's `schema` field identifies the graph format version. The library definitions describe valid properties and ports, and the builder enforces them. In other words, the graph JSON conforms to the schema; the schema is not a second file where scene values are stored.
+
+## Create and render a scene with the CLI
+
+Run these commands from the Scene Builder repo root. Set `$project` to a folder where you want to keep this scene:
+
+```powershell
+$project = 'D:\Videos\my-scene'
+New-Item -ItemType Directory -Force -Path $project | Out-Null
+$graph = Join-Path $project 'scene.graph.json'
+
+node cli/main.js list
+node cli/main.js new $graph width=1920 height=1080 fps=30 frames=120
+node cli/main.js add $graph dust ELM-noise-grain
+node cli/main.js set $graph dust opacity=0.12 threshold=0.995
+node cli/main.js validate $graph
+node cli/main.js preview $graph 0 renders/still.png
+```
+
+`new` creates the graph file. `add` creates a scene instance and puts its default property values in the graph. `set` changes those saved values. `preview` renders a still; its output path is relative to the graph folder unless you give an absolute path. The project folder does not have to be inside the repo.
+
+Discover library items with `list`, `search TERM` or `inspect LIBRARY-ID`. Use `connect FILE FROM.port TO.port` to wire compatible ports, and `output FILE INSTANCE.layer` to select the final layer. For example, the [grain patches walkthrough](cli/README.md#grain-patches) shows a multi-node graph and a reusable element version of the same effect.
+
+To render a numbered image sequence, choose a frame range and output directory:
+
+```powershell
+node cli/main.js render $graph 0 119 renders
+```
+
+See [CLI and Runtime](cli/README.md) for all commands, validation rules and graph fields.
+
+## Edit the same scene in the desktop app
+
+From the repo root, open the graph you created:
+
+```powershell
+npm run app -- $graph
+```
+
+The Library tab adds nodes, elements and animations. Select a graph card to edit its properties in Inspector. Project settings control resolution, frame rate and frame count. The editor saves changes back to the same graph JSON. Use **File > Reload** after changing the graph through the CLI; use one writer at a time for a graph.
+
+To save a still, pause at the desired frame and choose **File > Export PNG**. The native save dialog starts in the graph's folder and saves the current frame at the scene's full dimensions.
+
+See [Desktop Editor](gui/README.md) for workspace controls and playback behavior.
+
+## How rendering uses the graph
+
+1. The CLI or editor reads the project graph.
+2. The builder looks up every `ref` and `version` in the repo's node, element and animation library, then validates values and connections.
+3. Elements are expanded into their underlying nodes; animation tracks are evaluated at the requested frame.
+4. The shared renderer creates the frame. The CLI writes PNG files, and the editor shows the frame or exports it.
+
+This means a graph is a compact scene recipe. To reopen or render it reliably, keep its referenced assets with the project and use a Scene Builder checkout that contains the referenced library versions and runtime version recorded in the graph.
+
+## Example graph instance
+
+This is the `dust` element instance from [`dark-grain-study`](sample-project/dark-grain-study/scene.graph.json):
+
+```json
+{
+  "id": "dust",
+  "ref": "ELM-noise-grain",
+  "version": "1.0.0",
+  "props": {
+    "backgroundColor": "#000000",
+    "grainColor": "#ffffff",
+    "sampleSize": 2,
+    "threshold": 0.995,
+    "opacity": 0.12,
+    "seed": 1831565813,
+    "offsetX": 0,
+    "offsetY": 0
+  }
+}
+```
+
+The full graph also has `settings`, `links`, `timeline` and `output` fields. The animation clip and complete scene are in the linked sample file.
