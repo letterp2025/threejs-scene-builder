@@ -3,7 +3,7 @@ import { atFrame } from './runtime/motion.js';
 import { hidePreview, showPreview } from './preview.js';
 import { setFrame, setPlaying } from './timeline.js';
 
-export function initPlayback(state, cli, invoke) {
+export function initPlayback(state, report = () => {}) {
   let renderer;
   let plan;
   let request = null;
@@ -14,6 +14,7 @@ export function initPlayback(state, cli, invoke) {
     cancelAnimationFrame(request);
     request = null;
     setPlaying(false);
+    report(state.frame, false);
   }
 
   function disable() {
@@ -23,7 +24,7 @@ export function initPlayback(state, cli, invoke) {
     hidePreview(file !== state.file);
   }
 
-  async function load() {
+  async function load(next) {
     disable();
     file = state.file;
     renderer?.resetLayers();
@@ -35,9 +36,8 @@ export function initPlayback(state, cli, invoke) {
     $('welcome').textContent = 'Preparing preview…';
     try {
       renderer = await import('./runtime/render.js');
-      const result = await cli('playback', file);
-      await renderer.draw(atFrame(result.plan, state.frame));
-      plan = result.plan;
+      await renderer.draw(atFrame(next, state.frame));
+      plan = next;
       showPreview(renderer.canvas);
       $('save').disabled = $('frame').disabled = false;
       $('play').disabled = plan.settings.frames < 2;
@@ -51,6 +51,7 @@ export function initPlayback(state, cli, invoke) {
   function seek(frame) {
     state.frame = frame;
     setFrame(frame);
+    report(frame, request !== null);
     renderer.draw(atFrame(plan, frame)).catch(error => {
       disable();
       $('welcome').textContent = 'Preview unavailable. Reload the scene.';
@@ -70,6 +71,7 @@ export function initPlayback(state, cli, invoke) {
     const first = state.frame;
     const start = performance.now();
     setPlaying(true);
+    report(state.frame, true);
     function tick(now) {
       const elapsed = Math.max(0, now - start);
       const frame = Math.min(frames - 1, first + Math.floor(elapsed * fps / 1000));
@@ -80,15 +82,12 @@ export function initPlayback(state, cli, invoke) {
     request = requestAnimationFrame(tick);
   };
 
-  async function download() {
-    const path = await invoke('choose_png_export', { graphFile: file, frame: state.frame });
-    if (!path) return;
-
+  async function capture() {
     // Redraw immediately before capture because WebGL can discard the presented buffer.
     await renderer.draw(atFrame(plan, state.frame));
     const blob = await new Promise(resolve => renderer.canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('PNG capture failed');
-    const dataUrl = await new Promise((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => typeof reader.result === 'string'
         ? resolve(reader.result)
@@ -96,9 +95,19 @@ export function initPlayback(state, cli, invoke) {
       reader.onerror = () => reject(reader.error || new Error('Could not read captured PNG'));
       reader.readAsDataURL(blob);
     });
-    const savedPath = await invoke('write_png', { path, dataUrl });
-    return 'Exported ' + savedPath;
   }
 
-  return { load, pause, download };
+  function release() {
+    disable();
+    renderer?.resetLayers();
+  }
+
+  return { load, pause, capture, release };
+}
+
+export async function download(state, invoke, capture) {
+  const path = await invoke('choose_png_export', { graphFile: state.file, frame: state.frame });
+  if (!path) return;
+  const dataUrl = await capture();
+  return 'Exported ' + await invoke('write_png', { path, dataUrl });
 }

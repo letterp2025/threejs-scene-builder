@@ -31,7 +31,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 - [Masked grain walkthrough](cli/README.md#grain-patches) builds soft patches of grain on black with three nodes or one reusable element.
 - [CLI and graph format](cli/README.md) covers discovery, connections, editing and rendering.
 - [Nodes](library/nodes/README.md) describe operations. [Elements](library/elements/README.md) combine them. [Animations](library/animations/README.md) drive exposed properties.
-- [Desktop editor](gui/README.md) covers the [simplified workspace](docs/TASKS/TASK-ORDER_SIMPLIFY_EDITOR.md), sidebar tabs, playback and PNG export.
+- [Desktop editor](gui/README.md) covers [resizing and detaching panels](gui/README.md#arrange-your-workspace), sidebar tabs, playback and PNG export.
 - [CLI/runtime task order](docs/TASKS/TASK-ORDER_THREEJS_CLI.md), [scene graph node visuals task order](docs/TASKS/TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md), and [preview zoom and focus task order](docs/TASKS/TASK-ORDER_PREVIEW_ZOOM_FULLSCREEN.md) record implementation and follow-up. The [initial evaluation](docs/EVALUATION.md) records performance.
 
 This repository owns the renderer and the canonical [noise grain element](library/elements/ELM-noise-grain/element.json). [Video Production System](https://github.com/letterp2025/video-production-system) owns video workflows. Keep production graphs, assets and outputs with the video project. VPS workbench integration remains separate.

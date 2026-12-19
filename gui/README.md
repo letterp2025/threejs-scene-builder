@@ -9,6 +9,16 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 - **Scene graph** shows nodes, elements and animations. Solid arrows carry data. A dashed arrow points from an animation to its target.
 - The right sidebar holds **Inspector**, **Library** and **Project**. Use the arrow keys to switch tabs when a tab has focus.
 
+### Arrange your workspace
+
+- **Resize** by dragging a divider. For a larger graph, drag the divider under the timeline upward. For a wider Inspector, drag the sidebar divider left. Double-click a divider to reset it. You can also Tab to a divider and use arrow keys. Hold Shift for larger steps.
+- **Move** a panel by dragging the six dots at the left of its header toward an edge of another panel. Release when the blue outline shows the placement you want. Escape cancels the drag. Click the dots or press Enter on them to choose a placement by name.
+- **Detach** a panel from its dot menu or the **View** menu. Move and resize the new window using the operating system's title bar and borders. At least one group stays in the main editor. Preview takes the timeline with it, and the three sidebar tabs travel together.
+- **Dock back** returns a window to its previous split. Closing the detached window does the same. The main **View** menu also lets you bring back a panel from a disconnected display. Closing the main window ends the whole session.
+- **View → Reset layout** restores the original arrangement. Panel positions and sizes are saved locally across launches. Layout changes leave your scene file untouched.
+
+Moving Preview between windows pauses playback at the current frame. Press **Play** to resume. Edit from either window and use **File → Export PNG** in the main window for the paused frame. A detached panel uses native maximize and restore. Focus in the main editor leaves detached windows in place.
+
 ## Edit a scene
 
 1. In **Library**, search for a node or element and click it to add it. The first layer becomes the output.
@@ -34,4 +44,4 @@ The CLI validates the graph and prepares one playback plan per revision. The edi
 
 Run `node --test tests/*.test.js` from the repository root. The editor test uses a temporary project, the installed Chromium browser, real CLI commands and a stand-in for native dialogs and IPC.
 
-See the [workspace task order](../docs/TASKS/TASK-ORDER_SIMPLIFY_EDITOR.md), [scene graph task order](../docs/TASKS/TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md) and [preview task order](../docs/TASKS/TASK-ORDER_PREVIEW_ZOOM_FULLSCREEN.md).
+See the [docking task order](../docs/TASKS/TASK-ORDER_DOCKABLE_WORKSPACE.md), [original workspace](../docs/TASKS/TASK-ORDER_SIMPLIFY_EDITOR.md), [scene graph task order](../docs/TASKS/TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md) and [preview task order](../docs/TASKS/TASK-ORDER_PREVIEW_ZOOM_FULLSCREEN.md).

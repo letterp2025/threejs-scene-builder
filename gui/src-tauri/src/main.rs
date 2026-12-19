@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod panels;
+
 use base64::Engine;
 use serde_json::Value;
 use std::{
@@ -136,13 +138,29 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![
-            choose,
-            choose_png_export,
-            write_png,
-            scene,
-            initial_graph
-        ])
+        .on_window_event(|window, event| {
+            use tauri::Manager;
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
+        .invoke_handler(|invoke| {
+            if invoke.message.webview_ref().label() != "main" {
+                invoke
+                    .resolver
+                    .reject("Use the main editor for file operations");
+                return true;
+            }
+            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+                panels::panel_window,
+                choose,
+                choose_png_export,
+                write_png,
+                scene,
+                initial_graph
+            ];
+            handler(invoke)
+        })
         .run(tauri::generate_context!())
         .expect("Could not start Scene Builder");
 }

@@ -61,9 +61,24 @@ function clampPan() {
   else panY = clamp(panY, monitor.clientHeight - origin.top - height, -origin.top);
 }
 
+export function previewView() {
+  return { zoom, x: panX / (fitWidth || 1), y: panY / (fitHeight || 1) };
+}
+
+export function restorePreview(view) {
+  if (!view || !imageReady()) return;
+  zoom = view.zoom;
+  panX = view.x * fitWidth;
+  panY = view.y * fitHeight;
+  layout();
+}
+
 function layout() {
   if (!imageReady() || !monitor.clientWidth || !monitor.clientHeight) return;
+  const old = previewView();
   const origin = frameRect();
+  panX = old.x * fitWidth;
+  panY = old.y * fitHeight;
   clampPan();
   stage.style.width = `${fitWidth * zoom}px`;
   stage.style.height = `${fitHeight * zoom}px`;

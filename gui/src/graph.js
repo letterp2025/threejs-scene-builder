@@ -24,6 +24,8 @@ let canvasOffsetY = 0;
 let layoutKey = '';
 let selectedEdgeKey = null;
 let initialized = false;
+let lastWidth = 0;
+let lastHeight = 0;
 
 function svgElement(name, attributes = {}) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -97,7 +99,9 @@ function getOffset() {
 }
 
 function updateSurface() {
-  if (!viewport || !sizer || !canvas) return;
+  if (!viewport.clientWidth || !viewport.clientHeight) return;
+  lastWidth = viewport.clientWidth;
+  lastHeight = viewport.clientHeight;
   getOffset();
   sizer.style.width = `${Math.max(viewport.clientWidth, worldWidth * zoom)}px`;
   sizer.style.height = `${Math.max(viewport.clientHeight, worldHeight * zoom)}px`;
@@ -120,17 +124,28 @@ function fitGraph() {
   viewport.scrollTop = 0;
 }
 
-function resizeGraph() {
-  if (!viewport.clientWidth || !viewport.clientHeight) return;
-  if (fitOnResize) {
-    fitGraph();
-    return;
+export function graphViewport() {
+  return { zoom, fitOnResize, selectedEdgeKey,
+    centerX: (viewport.scrollLeft + lastWidth / 2 - canvasOffsetX) / zoom,
+    centerY: (viewport.scrollTop + lastHeight / 2 - canvasOffsetY) / zoom };
+}
+
+export function restoreGraph(view) {
+  if (!view || !viewport.clientWidth || !viewport.clientHeight) return;
+  if (selectedEdgeKey !== view.selectedEdgeKey && graphState?.graph) {
+    selectedEdgeKey = view.selectedEdgeKey;
+    renderGraph(graphState, selectNode);
   }
-  const centerX = (viewport.scrollLeft + viewport.clientWidth / 2 - canvasOffsetX) / zoom;
-  const centerY = (viewport.scrollTop + viewport.clientHeight / 2 - canvasOffsetY) / zoom;
+  if (view.fitOnResize) return fitGraph();
+  fitOnResize = false;
+  zoom = view.zoom;
   updateSurface();
-  viewport.scrollLeft = canvasOffsetX + centerX * zoom - viewport.clientWidth / 2;
-  viewport.scrollTop = canvasOffsetY + centerY * zoom - viewport.clientHeight / 2;
+  viewport.scrollLeft = canvasOffsetX + view.centerX * zoom - viewport.clientWidth / 2;
+  viewport.scrollTop = canvasOffsetY + view.centerY * zoom - viewport.clientHeight / 2;
+}
+
+function resizeGraph() {
+  restoreGraph(graphViewport());
 }
 
 function setZoom(nextZoom, clientX, clientY) {
@@ -345,7 +360,7 @@ function renderGraph(state, select) {
   const shouldFit = key !== layoutKey;
   layoutKey = key;
   updateSurface();
-  if (shouldFit) requestAnimationFrame(fitGraph);
+  if (shouldFit) fitGraph();
 }
 
 export function initGraph(onFocus) {

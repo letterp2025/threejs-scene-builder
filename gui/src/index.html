@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <title>Scene Builder</title>
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="workspace.css">
+  <script type="module" src="start.js"></script>
 </head>
 <body>
   <header>
@@ -17,6 +18,7 @@
       <hr>
       <button role="menuitem" id="save" disabled>Export PNG</button>
     </div>
+    <button id="view">View <span aria-hidden="true">▾</span></button>
     <span id="filename">No scene open</span>
     <div id="status" role="status">Choose File to open or create a scene.</div>
   </header>
@@ -69,12 +71,14 @@
         <p id="graphEmpty" hidden>Choose an element or node from Library.</p>
       </div>
     </section>
-    <aside>
+    <aside id="sidebar">
+      <div class="sidebar-strip">
       <nav role="tablist" aria-label="Sidebar">
         <button role="tab" id="inspectTab" aria-controls="inspector">Inspector</button>
         <button role="tab" id="libraryTab" aria-controls="library">Library</button>
         <button role="tab" id="projectTab" aria-controls="project" title="Project settings">Project</button>
       </nav>
+      </div>
       <div role="tabpanel" id="inspector" aria-labelledby="inspectTab" hidden><p>Select a node or clip to edit it.</p></div>
       <div role="tabpanel" id="library" aria-labelledby="libraryTab" hidden>
         <input id="search" type="search" placeholder="Find a node or effect" aria-label="Search library">

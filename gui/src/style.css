@@ -34,10 +34,10 @@ button.primary:hover { background:#ffac81 }
 #filename,#status,#output,.track span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 #filename { max-width:45% }
 #status { margin-left:auto; color:var(--muted); font-size:12px }
-main { display:grid; grid-template-columns:minmax(0,1fr) clamp(268px,23vw,340px); grid-template-rows:minmax(0, 1.65fr) minmax(0,1fr); gap:1px; background:var(--line); min-height:0 }
+main { position:relative; min-height:0; overflow:hidden }
 section { min-width:0; min-height:0; display:grid; grid-template-rows:36px minmax(0,1fr); background:#14171b }
 #viewer { grid-template-rows:36px minmax(0,1fr) auto }
-aside { grid-column:2; grid-row:1 / -1; display:grid; grid-template-rows:36px minmax(0,1fr); min-width:0; background:var(--panel) }
+aside { display:grid; grid-template-rows:36px minmax(0,1fr); min-width:0; background:var(--panel) }
 nav { display:flex; border-bottom:1px solid var(--line) }
 nav button { flex:1; border-radius:0; color:var(--muted); border-bottom:2px solid transparent }
 nav button[aria-selected=true] { border-color:var(--orange); color:var(--ink); font-weight:600 }
@@ -126,8 +126,6 @@ input[type=color] { height:32px; padding:2px }
 .lane { position:relative; height:22px; overflow:hidden; background:#15181d }
 .lane button { position:absolute; top:0; height:100%; min-width:4px; background:#514267; border-color:#806aaa; padding:0; text-indent:7px; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .lane button[aria-pressed=true] { border-color:#d3bfff; background:#635081 }
-body:is(.graph-focus,.preview-focus) main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
-body:is(.graph-focus,.preview-focus) aside,.graph-focus #viewer,.preview-focus #network { display:none }
 @media(max-height:740px) {
   #clips { max-height:52px }
   [role=tabpanel] { padding:12px }

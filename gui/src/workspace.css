@@ -1,0 +1,46 @@
+main > section, main > aside { position:absolute; container-type:inline-size; overflow:hidden }
+#view { background:transparent; border:0; padding:4px 10px; margin-left:-10px }
+#view span { margin-left:4px; color:var(--muted) }
+#view:hover,.grip:hover:enabled { background:#39414b }
+.workspace-menu { position:fixed; inset:auto; margin:0; width:212px; border:1px solid #474e58; border-radius:5px; background:var(--panel); box-shadow:0 6px 20px #0007; padding:4px }
+.workspace-menu button { display:block; text-align:left; width:100%; padding:7px 12px; background:transparent; border:0 }
+.workspace-menu button:first-child { margin-bottom:4px; border-bottom:1px solid var(--line) }
+.workspace-menu button:hover:enabled { background:#39414b }
+.sidebar-strip { display:flex; align-items:center; padding-left:4px }
+.sidebar-strip nav { flex:1; height:100% }
+.sidebar-strip nav button { padding-inline:2px }
+.strip { padding-left:4px; gap:6px }
+.strip span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.grip { flex:none; width:24px; height:28px; display:grid; place-items:center; background:transparent; padding:0; border:0; cursor:grab; touch-action:none }
+.grip::before { content:""; width:10px; height:15px; background:radial-gradient(circle,#929eac 1.25px,transparent 1.5px) 0 0 / 5px 5px }
+.grip.dragging { cursor:grabbing }
+.splitter { position:absolute; z-index:2; background:#181b20; touch-action:none }
+.splitter.x { cursor:col-resize }
+.splitter.y { cursor:row-resize }
+.splitter::before,.splitter::after { content:""; position:absolute }
+.splitter.x::before { inset:0 -2px }
+.splitter.y::before { inset:-2px 0 }
+.splitter.x::after { inset:0 2px }
+.splitter.y::after { inset:2px 0 }
+.splitter::after { background:var(--line) }
+.splitter:is(:hover,:focus-visible,.dragging)::after { background:var(--orange) }
+body:has(.dragging) { user-select:none }
+.drop-hint { position:absolute; pointer-events:none; z-index:3; border:2px solid var(--blue); color:white; background:#467cb850; display:grid; place-items:center; font-weight:600; text-shadow:0 1px 4px black }
+.solo { grid-template-rows:minmax(0,1fr) }
+.solo header,.solo .panel-toolbar button:last-child { display:none }
+.solo main > :is(section,aside) { inset:0 }
+.solo .strip { padding-left:10px }
+.dock-back { flex:none; padding:4px 6px; font-size:12px; margin-inline:4px }
+@container (max-width:480px) {
+  .strip span { display:none }
+  .strip { gap:2px; padding-right:3px }
+  .panel-toolbar { gap:0 }
+  .panel-toolbar button { padding-inline:3px; min-width:22px }
+  .track { grid-template-columns:108px minmax(0,1fr) 52px; padding:0 6px; gap:5px }
+  .transport { gap:2px }
+  #frameNumber { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+}
+@container (max-width:340px) {
+  [role=tabpanel] { padding:10px }
+  .sidebar-strip nav button { font-size:12px }
+}

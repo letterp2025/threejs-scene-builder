@@ -1,6 +1,13 @@
 # Task order · Resizable and detachable workspace panels
 
-**THREEJS-GUI-005** · 2026-12-19 · Planned
+**THREEJS-GUI-005** · 2026-12-19 · Implemented · Physical multi-monitor checks pending
+
+## Implementation record
+
+- [Layout calculations](../../gui/src/layout.js) and [workspace controls](../../gui/src/workspace.js) keep one split tree with three leaves. A detached leaf keeps its place while the adjacent panel fills the gap. The main webview stores versioned preferences in local storage under `scene-builder.workspace.v1`.
+- The [editor session](../../gui/src/session.js) owns graph changes, playback plans and file dialogs. [Detached views](../../gui/src/detached.js) communicate over a [separate channel per window](../../gui/src/panel-window.js). The visible Preview handles capture. [Tauri](../../gui/src-tauri/src/panels.rs) creates hidden windows until ready, restores bounds and routes native close requests back to the workspace.
+- Use the [editor guide](../../gui/README.md#arrange-your-workspace) for gestures and keyboard controls. The [layout tests](../../tests/layout.test.js) and [editor tests](../../tests/editor.test.js) exercise split geometry and interaction with temporary scenes. The browser harness uses separate pages for panels and substitutes native dialogs and IPC.
+- On Windows, all three groups opened as native windows. Observed selection across windows, unsaved Project fields surviving docking, playback, native Preview move and resize, close-to-dock, main window shutdown, restart with the saved Preview bounds and layout reset. The monitor tests simulate a missing monitor, negative desktop coordinates and a display scale change. A physical second monitor and native export dialog with detached Preview remain manual checks.
 
 ## Objective
 
@@ -59,12 +66,12 @@ Keep the existing default arrangement and compact dark UI. The first version mov
 
 ## Acceptance checks
 
-- [ ] At 1320 × 860 and 960 × 660, resize both default dividers to their limits by mouse and keyboard. Adjacent panels trade space without overlap, clipped controls or page scrolling. Reject placements that cannot fit.
-- [ ] With `sample-project/orange-grain/scene.graph.json`, move the graph beside Preview, adjust the split, enter and leave Focus, then cancel another move. Check graph connections, zoom, Fit, sidebar drafts and the original scene file.
-- [ ] Detach each group, move and resize it on another display, then dock it by menu and by closing its window. Verify the remaining workspace fills the gap and each panel appears exactly once.
-- [ ] With `sample-project/film-wear/scene.graph.json`, play, detach, resume, scrub and edit across windows. Verify one playback clock, matching selection and a PNG matching the same docked frame at native resolution. Switch scenes while detached and check for stale frames or edits.
-- [ ] Restart with a custom layout, then try a disconnected monitor, changed display scale, corrupt preferences and a failed detach. All panels remain recoverable. Reset restores the default arrangement without changing the scene.
-- [ ] Cover split limits, move/cancel, persistence and recovery in automated checks. Verify native window movement, close, export and monitor recovery in Tauri.
+- [x] Check split limits for all placements at the minimum desktop size. Test mouse and keyboard resizing, reset and rejection of layouts too small for their panels.
+- [x] With a temporary copy of `sample-project/orange-grain/scene.graph.json`, move the graph beside Preview, adjust a split, cancel a drag and enter and leave Focus. Check graph connections, zoom, Fit, sidebar drafts and the original scene file.
+- [x] Detach each group and check selection, playback, draft transfer and docking. Verify native movement, resize and close on Preview.
+- [x] With a temporary copy of `sample-project/film-wear/scene.graph.json`, play, detach, resume, scrub and edit across windows. Compare frame 12 at 1920 × 1080 before and after docking and against the CLI. Separate renders showed occasional rounding differences. Allow at most 16 differing channel values across the image, each within one 8-bit step. Check exact PNG equality separately for the grain scene. Open Orange Grain while detached and check the frame, fps and clips.
+- [x] Restart with a custom layout. Cover missing monitors and display scaling in Rust tests. Check corrupt preferences, failed detach and reset without writing to the scene.
+- [ ] Move each native panel to a second display, change display scale, then disconnect the monitor. Confirm reachability and the main View menu fallback. Verify detached export with the native save dialog.
 
 ## Related documents
 
