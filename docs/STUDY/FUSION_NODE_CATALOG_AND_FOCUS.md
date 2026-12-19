@@ -16,12 +16,14 @@ The Scene Builder is for quickly creating procedural visuals and handing finishe
 
 | Priority | Good candidates | Why |
 |---|---|---|
-| **Focus first** | Generators, noise and grain, masks, shape and text, transforms, merges/composites, simple color controls, blur/glow, film scratches, basic animation | These directly create or shape reusable backgrounds, overlays, titles and motion graphics. |
+| **Focus first** | Generators, noise and grain, masks, shape and text, transforms, merges/composites with the complete documented Fusion Merge Apply Mode set, simple color controls, blur/glow, film scratches | These directly create or shape reusable backgrounds, overlays, titles and motion graphics. Treat static node controls and animation editing as separate capabilities. |
 | **Focus next** | Particles, 3D camera/geometry/material/light/texture basics, model import, selected Krokodove pattern tools | These unlock falling flakes, dust, 3D scenes and more elaborate procedural visuals. They are valuable but need more renderer and UI work. |
 | **Add when a real project needs them** | Keying, advanced color management, advanced warps, optical flow, tracking, paint/roto, deep images, USD, stereo and VR | These solve specialized footage or delivery problems and need their own data model, algorithms or interaction design. |
 | **Skip for now** | Fusion-only media pipeline, metadata plumbing, deep compositing, stereo/VR workflows, tracking/repair tools, arbitrary third-party plug-in compatibility | Resolve/Fusion already handles these well. Rebuilding them would pull effort away from the procedural visual library. |
 
 These priorities are a recommendation for this project, not a statement that the deferred tools are unimportant in professional compositing.
+
+For merge/composite work, prioritize the complete documented **Apply Mode** (pixel blend mode) list, beginning with Soft Light because it is used by the Orange Grain reference composition. Fusion's separate Merge **Operation** choices (Over, In, Held Out, Atop and XOr), additive/subtractive compositing, Z-depth merging and foreground sizing are not part of that blend-mode list and can be considered separately. General BezierSpline/keyframe editing is not part of this node-priority decision; see [Three.js and Fusion Procedural Nodes](THREEJS_AND_FUSION_PROCEDURAL_NODES.md#priority-decision-fusion-style-merge-modes-before-spline-editing).
 
 ## Documented built-in Fusion tools
 
@@ -143,7 +145,7 @@ The goal is not to shrink the design ambition. It is to avoid rebuilding Fusion'
 2. Combine nodes into `ELM` entries when they make a useful preset or provide a better user-facing control surface.
 3. Put common controls in the Inspector first and move technical options into named advanced groups as needed.
 4. Add a new renderer implementation only when a desired effect is not covered by current shared code. Changing values should remain graph-data editing, not per-scene code generation.
-5. Use one effect family at a time and judge it by actual rendered examples. For the current project, a sensible first sequence is: procedural grain/mask refinements, scratches, vector shapes/text, simple transforms/composites, then particles and common 3D scene controls.
+5. Use one effect family at a time and judge it by actual rendered examples. For the current project, prioritize the composite node's full blend-mode selection first, validate it against the Orange Grain composition, then refine procedural grain/masks, add scratches, vector shapes/text and transforms, and move on to particles and common 3D scene controls.
 
 ## Sources
 

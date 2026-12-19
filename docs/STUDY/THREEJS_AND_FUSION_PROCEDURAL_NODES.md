@@ -71,6 +71,31 @@ These are candidates for experiments, not a commitment to add every field. A pro
 
 The current property form is flat and handles numeric, color and text inputs. A larger visual library will need a richer description and UI for properties: sections, order, advanced/hidden status, help text, enumerated choices, booleans, vectors, asset selection and animation-capable values. The graph validator must understand each type before the editor presents it. Showing a dropdown for a value that the CLI/runtime cannot validate consistently would make the graph fragile.
 
+## Priority decision: Fusion-style merge modes before spline editing
+
+The Orange Grain composition is a concrete reference for the next node work: a solid orange `Background`, `FastNoise` for the grain pattern, and a `Merge` set to **Soft Light** to combine them. Its noise position and merge strength are animated in Fusion, but those controls are separate from the static compositing operation we should prioritize first.
+
+### First: complete the composite node's blend-mode control
+
+Extend the existing `NODE-composite` with a `blendMode` enum and shared renderer behavior for the complete **Fusion Merge Apply Mode** set documented for the target Fusion version. In the Resolve 21 reference, that set is Normal, Screen, Dissolve, Darken, Multiply, Color Burn, Linear Burn, Darker Color, Lighten, Color Dodge, Linear Dodge, Lighter Color, Overlay, Soft Light, Hard Light, Vivid Light, Linear Light, Pin Light, Difference, Exclusion, Hue, Saturation, Color, Luminosity, Hypotenuse and Geometric. The first comparison case should reproduce the Orange Grain comp's Soft Light blend, while the data model should make the full set available rather than implementing only Soft Light as a special case.
+
+Keep the concept precise: Fusion's **Apply Mode** is the pixel blend operation. Its separate **Operation** menu (Over, In, Held Out, Atop and XOr), additive/subtractive control, Z-depth merge, and built-in foreground sizing controls are related Merge features, but are not blend modes. They can be evaluated as separate node capabilities later. The current builder emits opaque layers and uses a straightforward linear-light mix, so matching Fusion may require deliberate color-space and alpha semantics; the Inspector should not imply exact compatibility until those semantics are implemented and compared.
+
+The composite node should continue to own its foreground, background, optional mask and opacity inputs. Selecting a blend mode should be ordinary scene JSON data interpreted by the shared renderer, not generated per-project JavaScript. This is a targeted extension to the existing node, not a reason to expose every Fusion Merge control immediately.
+
+### Then: build the visual ingredients around that composite
+
+1. Refine the procedural grain and noise-mask nodes, with controls that correspond to demonstrated visual differences.
+2. Add a dedicated film-scratch generator and use the composite node to layer it.
+3. Add vector shape, text and transform operations for reusable overlays and titles.
+4. Add particles and common Three.js 3D scene controls after the 2D procedural/compositing path is reliable.
+
+### Animation and keyframing boundary
+
+This priority is about node operations and static node properties. It does **not** add a Fusion-style `BezierSpline` modifier or a general user-authored keyframe/spline editor. The broader project model already has reusable `ANM` entries and pre-authored behaviors such as grain flicker and rotation; the CLI task order also plans inspectable animation tracks. Keep those animation behaviors separate from the `NODE-composite` blend-mode property. A future general curve editor can be planned independently if authored animation becomes a priority.
+
+The Fusion Merge Apply Modes are described in the [Fusion 21.1 Reference Manual](https://documents.blackmagicdesign.com/UserManuals/FusionManual.pdf?_v=1788850811000). Check the chosen Resolve/Fusion reference version again when implementation is planned.
+
 ## Can we implement all of Three.js?
 
 Three.js is a general-purpose rendering library with a wide and changing API. It exposes low-level operations rather than a single standardized set of artist controls. In principle, code can be written to reach a large portion of its capabilities. In practice, exposing every class, option, addon and shader as a polished node system would be a large product of its own and would make the Inspector and versioning difficult to maintain.
