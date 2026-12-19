@@ -20,6 +20,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 
 ## Where to work
 
+- [Masked grain walkthrough](cli/README.md#grain-patches) builds soft patches of grain on black with three nodes or one reusable element.
 - [CLI and graph format](cli/README.md) covers discovery, connections, editing and rendering.
 - [Nodes](library/nodes/README.md) describe operations. [Elements](library/elements/README.md) combine them. [Animations](library/animations/README.md) drive exposed properties.
 - [Desktop editor](gui/README.md) covers the [simplified workspace](docs/TASKS/TASK-ORDER_SIMPLIFY_EDITOR.md), sidebar tabs, playback and PNG export.

@@ -24,7 +24,7 @@ export function inspector(state, change) {
     const to = node.id + '.' + key;
     const edge = g.links.find(l => l.to === to);
     const picker = el('select');
-    picker.append(new Option('Local value',''));
+    picker.append(new Option(def.inputs?.[key]?.fallback ?? 'Local value',''));
     for (const source of g.nodes.filter(n => n.id !== node.id)) {
       for (const [port,t] of Object.entries(state.defs.get(source.ref).outputs)) {
         const name = source.id + '.' + port;

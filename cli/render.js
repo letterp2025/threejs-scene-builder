@@ -18,6 +18,7 @@ async function openPage(browser, plan) {
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],
     ['/grain.js', fileURLToPath(new URL('browser/grain.js', import.meta.url))],
+    ['/composite.js', fileURLToPath(new URL('browser/composite.js', import.meta.url))],
     ['/render.js', fileURLToPath(new URL('browser/render.js', import.meta.url))]
   ]);
   for (const op of plan.operations) if (op.asset) files.set('/assets/' + op.id, op.asset);

@@ -10,7 +10,7 @@ import '../gui/build.mjs';
 
 const cli = (...args) => JSON.parse(execFileSync(process.execPath, ['cli/main.js', ...args], { maxBuffer: 16 << 20 }));
 
-test('editor workspace, playback, settings and PNG export', async t => {
+async function editor(t) {
   const dir = mkdtempSync(join(tmpdir(), 'scene-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'scene.graph.json');
@@ -37,9 +37,14 @@ test('editor workspace, playback, settings and PNG export', async t => {
   const idle = () => page.waitForSelector('body:not([aria-busy])');
   const command = async id => { await click('#file'); await click('#' + id); await idle(); };
   await idle();
+  return { page, file, click, idle, command, errors };
+}
+
+test('editor workspace, playback, settings and PNG export', async t => {
+  const { page, file, click, idle, command, errors } = await editor(t);
   await command('create');
   assert.equal(await page.isVisible('#library'), true);
-  await click('.entry.element');
+  await click('.entry.element[title^="ELM-noise-grain "]');
   await idle();
   assert.equal(await page.textContent('#status'), 'Ready', errors.join());
   await click('#libraryTab');
@@ -92,9 +97,85 @@ test('editor workspace, playback, settings and PNG export', async t => {
   await command('open');
   assert.equal(await page.inputValue('#frame'), '0');
   await click('#file');
+  // The popover's asynchronous toggle event moves focus to the first command.
+  await page.waitForSelector('#create:focus');
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'starter');
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#commands'), false);
   assert.deepEqual(errors, []);
+});
+
+test('wire the mask in Inspector, export, reopen and compare to the reusable element', async t => {
+  const { page, file, click, idle, command, errors } = await editor(t);
+  cli('new', file, 'width=640', 'height=360');
+  cli('add', file, 'grain', 'NODE-texture-grain', 'threshold=0.79', 'opacity=0.18');
+  cli('add', file, 'patches', 'NODE-mask-noise');
+  await command('open');
+  await click('#libraryTab');
+  await click('.entry.node[title^="NODE-composite "]');
+  await idle();
+  for (const [port, source] of [['foreground','grain.layer'], ['mask','patches.layer']]) {
+    await page.getByLabel(port + ' input').selectOption(source);
+    await idle();
+  }
+  await page.getByText('Use as output', { exact:true }).click();
+  await idle();
+  assert.equal(await page.textContent('#status'), 'Ready');
+  assert.equal(await page.locator('.data-edge').count(), 2);
+  const download = page.waitForEvent('download');
+  await command('save');
+  const png = readFileSync(await (await download).path());
+  const preset = join(file, '..', 'preset.json');
+  cli('new', preset, 'width=640', 'height=360');
+  cli('add', preset, 'dust', 'ELM-grain-patches');
+  assert.ok(png.equals(Buffer.from(cli('snapshot', preset).png, 'base64')));
+  await command('open');
+  await click('[data-node-id="patches"]');
+  await page.fill('#inspector [name=coverage]', '0');
+  await click('#inspector .primary');
+  await idle();
+  assert.equal(cli('read', file).graph.nodes[1].props.coverage, 0);
+  assert.equal(await page.textContent('#status'), 'Ready');
+  assert.deepEqual(errors, []);
+});
+
+test('layer blending uses linear luminance, soft boundaries and repeatable seeds', async t => {
+  const { page, file } = await editor(t);
+  cli('new', file, 'width=256', 'height=128');
+  cli('add', file, 'mix', 'NODE-composite');
+  cli('add', file, 'white', 'NODE-composite', 'backgroundColor=#ffffff');
+  cli('add', file, 'patches', 'NODE-mask-noise', 'scale=36');
+  cli('connect', file, 'white.layer', 'mix.foreground');
+  cli('connect', file, 'patches.layer', 'mix.mask');
+  const plan = cli('build', file).plan;
+  const pixels = async () => page.evaluate(async plan => {
+    const renderer = await import('./runtime/render.js');
+    renderer.resetLayers();
+    await renderer.draw(plan);
+    const { width, height } = plan.settings;
+    const gl = renderer.canvas.getContext('webgl2');
+    const bytes = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    const red = bytes.filter((_, i) => i % 4 === 0);
+    return { min: Math.min(...red), max: Math.max(...red), levels: new Set(red).size,
+      image: renderer.canvas.toDataURL() };
+  }, plan);
+  const mask = plan.operations.find(op => op.id === 'patches').props;
+  const blend = plan.operations.find(op => op.id === 'mix');
+  const original = await pixels();
+  assert.equal(original.min, 0);
+  assert.equal(original.max, 255);
+  assert.ok(original.levels > 50);
+  assert.ok((await pixels()).image === original.image);
+  mask.seed++;
+  assert.ok((await pixels()).image !== original.image);
+  mask.coverage = 0;
+  assert.equal((await pixels()).max, 0);
+  mask.coverage = 1;
+  assert.equal((await pixels()).min, 255);
+  blend.props.opacity = 0.5;
+  assert.ok(Math.abs((await pixels()).min - 188) <= 1);
+  blend.background = 'white';
+  assert.equal((await pixels()).min, 255);
 });

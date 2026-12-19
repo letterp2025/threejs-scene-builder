@@ -1,0 +1,78 @@
+{
+  "id": "NODE-mask-noise",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Soft irregular patches in grayscale",
+  "example": "add noiseMask NODE-mask-noise",
+  "limits": "White reveals the foreground. Black hides it.",
+  "implementation": "noiseMask",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "scale": {
+      "label": "patch scale",
+      "type": "number",
+      "default": 390,
+      "min": 1,
+      "max": 32000,
+      "unit": "px",
+      "help": "Approximate size of the largest features"
+    },
+    "coverage": {
+      "label": "coverage",
+      "type": "number",
+      "default": 0.36,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "help": "Higher values reveal more of the foreground"
+    },
+    "softness": {
+      "label": "edge softness",
+      "type": "number",
+      "default": 0.19,
+      "min": 0.001,
+      "max": 1,
+      "unit": "ratio",
+      "help": "Width of the transition from black to white"
+    },
+    "detail": {
+      "label": "detail",
+      "type": "number",
+      "default": 0.56,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "help": "Adds fine irregularities to the edges"
+    },
+    "seed": {
+      "label": "mask seed",
+      "type": "integer",
+      "default": 42,
+      "min": 1,
+      "max": 4294967295,
+      "unit": "integer",
+      "help": "Change the arrangement of patches"
+    },
+    "offsetX": {
+      "label": "mask offset x",
+      "type": "number",
+      "default": 0,
+      "min": -100000,
+      "max": 100000,
+      "unit": "px",
+      "help": "Shift the patches horizontally"
+    },
+    "offsetY": {
+      "label": "mask offset y",
+      "type": "number",
+      "default": 0,
+      "min": -100000,
+      "max": 100000,
+      "unit": "px",
+      "help": "Shift the patches vertically"
+    }
+  }
+}

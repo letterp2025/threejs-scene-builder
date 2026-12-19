@@ -29,7 +29,7 @@ for (const kind of ['node', 'element', 'animation']) {
     check(entry.kind === kind && entry.id === folder.name && !catalog.has(entry.id),
       'Invalid or duplicate entry ' + folder.name);
     if (kind === 'node') {
-      check(['number','grain','box','image'].includes(entry.implementation),
+      check(['number','grain','box','image','noiseMask','composite'].includes(entry.implementation),
         'Unsupported implementation for ' + entry.id);
     }
     if (kind === 'element') {

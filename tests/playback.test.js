@@ -29,3 +29,18 @@ test('playback matches CLI plans across clip boundaries and backward seeks', () 
   graph.timeline[1].props.start = 39;
   assert.throws(() => playbackPlan(graph, '.'), /Overlapping clips/);
 });
+
+test('grain flicker moves the speckles independently of the mask', () => {
+  const graph = create();
+  graph.nodes.push(item('dust', 'ELM-grain-patches', { maskSeed:79, maskX:10 }));
+  graph.output = 'dust.layer';
+  graph.timeline.push({ ...item('pulse', 'ANM-grain-flicker'), target:'dust' });
+  const plan = playbackPlan(graph, '.');
+  const frame = atFrame(plan, 25);
+  const mask = frame.operations.find(op => op.id === 'dust/patches');
+  assert.equal(mask.props.seed, 79);
+  assert.equal(mask.props.offsetX, 10);
+  assert.deepEqual(frame.operations, build(graph, '.', 25).operations);
+  assert.notDeepEqual(frame.operations, plan.operations);
+  assert.equal(frame.output, 'dust/blend');
+});

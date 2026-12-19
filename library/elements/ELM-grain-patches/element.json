@@ -1,0 +1,59 @@
+{
+  "id": "ELM-grain-patches",
+  "kind": "element",
+  "version": "1.0.0",
+  "description": "Islands of fine white grain on black",
+  "example": "add dust ELM-grain-patches",
+  "limits": "Sample size must divide both dimensions.",
+  "nodes": [
+    {
+      "id": "grain",
+      "ref": "NODE-texture-grain",
+      "version": "1.0.0",
+      "props": {
+        "sampleSize": 2,
+        "threshold": 0.79,
+        "opacity": 0.18
+      }
+    },
+    {
+      "id": "patches",
+      "ref": "NODE-mask-noise",
+      "version": "1.0.0",
+      "props": {}
+    },
+    {
+      "id": "blend",
+      "ref": "NODE-composite",
+      "version": "1.0.0",
+      "props": {}
+    }
+  ],
+  "links": [
+    {
+      "from": "grain.layer",
+      "to": "blend.foreground"
+    },
+    {
+      "from": "patches.layer",
+      "to": "blend.mask"
+    }
+  ],
+  "output": "blend.layer",
+  "expose": {
+    "grainColor": "grain.grainColor",
+    "sampleSize": "grain.sampleSize",
+    "threshold": "grain.threshold",
+    "opacity": "grain.opacity",
+    "seed": "grain.seed",
+    "offsetX": "grain.offsetX",
+    "offsetY": "grain.offsetY",
+    "scale": "patches.scale",
+    "coverage": "patches.coverage",
+    "softness": "patches.softness",
+    "detail": "patches.detail",
+    "maskSeed": "patches.seed",
+    "maskX": "patches.offsetX",
+    "maskY": "patches.offsetY"
+  }
+}

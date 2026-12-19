@@ -25,6 +25,38 @@ node cli/main.js render output/demo/scene.graph.json 0 119 frames
 
 Paths passed after a frame resolve relative to the graph unless absolute. Use a dedicated output directory. Existing same-named frames and receipts are replaced. `render` includes both endpoints and writes six-digit PNG names. `preview FILE [FRAME] [OUTPUT.png]` defaults to frame zero and `preview.png`. `snapshot FILE [FRAME]` returns base64 PNG data in memory. `playback FILE` prepares the desktop editor’s base plan with animation bindings and inline image assets. The editor samples the plan at the requested frame using [shared motion code](browser/motion.js). Keep playback plans transient because they include project media. PNG receipts record the graph, first frame plan, browser version and frame interval. Keep the original assets available.
 
+## Grain patches
+
+For a still, add one element to a new scene. It has no animation until you add a clip.
+
+```powershell
+$file = 'output/patch-study/scene.graph.json'
+node cli/main.js new $file
+node cli/main.js add $file dust ELM-grain-patches
+node cli/main.js preview $file 0 still.png
+node cli/main.js set $file dust threshold=0.93 opacity=0.37 scale=215 coverage=0.31 softness=0.155 detail=0.62 maskSeed=79
+node cli/main.js preview $file 0 sparse.png
+```
+
+For separate cards in the editor, build the same initial look with three nodes. The compositor supplies the black background. You can route another layer into `blend.background` later.
+
+```powershell
+$file = 'output/grain-patches/scene.graph.json'
+node cli/main.js new $file
+node cli/main.js add $file grain NODE-texture-grain sampleSize=2 threshold=0.79 opacity=0.18
+node cli/main.js add $file patches NODE-mask-noise
+node cli/main.js add $file blend NODE-composite
+node cli/main.js connect $file grain.layer blend.foreground
+node cli/main.js connect $file patches.layer blend.mask
+node cli/main.js output $file patches.layer
+node cli/main.js preview $file 0 mask.png
+node cli/main.js output $file blend.layer
+node cli/main.js preview $file 0 still.png
+npm run app -- $file
+```
+
+In Inspector, select **patches** to change coverage, scale, softness or seed. Select **grain** to change speckle size, threshold or opacity. Select **blend** to wire inputs. **Use as output** on any card previews that layer and changes the saved output. Set **blend** as output again before exporting the finished image.
+
 ## Edit operations
 
 | Operation after the command name | Effect |
