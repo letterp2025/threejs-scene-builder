@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { browserPath } from '../cli/render.js';
 import '../gui/build.mjs';
@@ -18,12 +18,25 @@ async function editor(t) {
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width:1320, height:860 } });
   const errors = [];
+  let cancelPngExport = false;
+  let pngWriteCount = 0;
   page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(10000);
   // Substitute only the native dialog and IPC bridge. Use the real CLI and WebGL runtime.
-  await page.exposeFunction('invoke', (cmd, { args } = {}) => {
+  await page.exposeFunction('invoke', (cmd, { args, graphFile, frame, path, dataUrl } = {}) => {
     if (cmd === 'initial_graph') return null;
     if (cmd === 'choose') return file;
+    if (cmd === 'choose_png_export') {
+      if (cancelPngExport) return null;
+      return join(dirname(graphFile), `frame-${String(frame).padStart(6, '0')}.png`);
+    }
+    if (cmd === 'write_png') {
+      const [mime, encoded] = dataUrl.split(',', 2);
+      if (mime !== 'data:image/png;base64' || !encoded) throw new Error('Invalid PNG data URL');
+      writeFileSync(path, Buffer.from(encoded, 'base64'));
+      pngWriteCount++;
+      return path;
+    }
     return cli(...args);
   });
   await page.addInitScript(() => { window.__TAURI__ = { core: { invoke: window.invoke } }; });
@@ -37,11 +50,15 @@ async function editor(t) {
   const idle = () => page.waitForSelector('body:not([aria-busy])');
   const command = async id => { await click('#file'); await click('#' + id); await idle(); };
   await idle();
-  return { page, file, click, idle, command, errors };
+  return {
+    page, file, click, idle, command, errors,
+    cancelPngExport(value) { cancelPngExport = value; },
+    pngWriteCount() { return pngWriteCount; },
+  };
 }
 
 test('editor workspace, playback, settings and PNG export', async t => {
-  const { page, file, click, idle, command, errors } = await editor(t);
+  const { page, file, click, idle, command, errors, cancelPngExport, pngWriteCount } = await editor(t);
   await command('create');
   assert.equal(await page.isVisible('#library'), true);
   await click('.entry.element[title^="ELM-noise-grain "]');
@@ -86,12 +103,19 @@ test('editor workspace, playback, settings and PNG export', async t => {
   await page.waitForFunction(() => document.querySelector('#frame').valueAsNumber === 71);
   assert.equal(await page.inputValue('#inspector [name=opacity]'), '0.3');
   await click('#previewZoomIn');
-  const download = page.waitForEvent('download');
   await command('save');
-  const png = readFileSync(await (await download).path());
+  const exportedPath = join(dirname(file), 'frame-000071.png');
+  const png = readFileSync(exportedPath);
+  assert.equal(await page.textContent('#status'), 'Exported ' + exportedPath);
   assert.equal(png.readUInt32BE(16), 640);
   assert.equal(png.readUInt32BE(20), 360);
   assert.ok(png.equals(Buffer.from(cli('snapshot', file, '71').png, 'base64')), 'Export matches CLI snapshot');
+  const writesBeforeCancel = pngWriteCount();
+  cancelPngExport(true);
+  await command('save');
+  assert.equal(await page.textContent('#status'), 'Ready');
+  assert.equal(pngWriteCount(), writesBeforeCancel, 'Canceling the native dialog writes no file');
+  cancelPngExport(false);
   await click('.lane button');
   assert.equal(await page.textContent('#inspector h3'), 'grain-flicker');
   await command('open');
@@ -123,9 +147,10 @@ test('wire the mask in Inspector, export, reopen and compare to the reusable ele
   await idle();
   assert.equal(await page.textContent('#status'), 'Ready');
   assert.equal(await page.locator('.data-edge').count(), 2);
-  const download = page.waitForEvent('download');
   await command('save');
-  const png = readFileSync(await (await download).path());
+  const exportedPath = join(dirname(file), 'frame-000000.png');
+  const png = readFileSync(exportedPath);
+  assert.equal(await page.textContent('#status'), 'Exported ' + exportedPath);
   const preset = join(file, '..', 'preset.json');
   cli('new', preset, 'width=640', 'height=360');
   cli('add', preset, 'dust', 'ELM-grain-patches');

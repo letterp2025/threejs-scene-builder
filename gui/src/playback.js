@@ -3,7 +3,7 @@ import { atFrame } from './runtime/motion.js';
 import { hidePreview, showPreview } from './preview.js';
 import { setFrame, setPlaying } from './timeline.js';
 
-export function initPlayback(state, cli) {
+export function initPlayback(state, cli, invoke) {
   let renderer;
   let plan;
   let request = null;
@@ -81,16 +81,23 @@ export function initPlayback(state, cli) {
   };
 
   async function download() {
+    const path = await invoke('choose_png_export', { graphFile: file, frame: state.frame });
+    if (!path) return;
+
     // Redraw immediately before capture because WebGL can discard the presented buffer.
     await renderer.draw(atFrame(plan, state.frame));
     const blob = await new Promise(resolve => renderer.canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('PNG capture failed');
-    const link = document.createElement('a');
-    link.download = 'frame-' + state.frame + '.png';
-    link.href = URL.createObjectURL(blob);
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    return 'Exported ' + link.download;
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === 'string'
+        ? resolve(reader.result)
+        : reject(new Error('Could not read captured PNG'));
+      reader.onerror = () => reject(reader.error || new Error('Could not read captured PNG'));
+      reader.readAsDataURL(blob);
+    });
+    const savedPath = await invoke('write_png', { path, dataUrl });
+    return 'Exported ' + savedPath;
   }
 
   return { load, pause, download };

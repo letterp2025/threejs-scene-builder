@@ -1,14 +1,20 @@
 # Task Order: Save PNG Export in the Scene Project
 
 - **Task ID:** THREEJS-GUI-004
-- **Status:** Planned; browser download check passes, native Tauri save path unverified
+- **Status:** Implemented; automated checks pass and the native picker was confirmed
 - **Last updated:** 2026-12-19
+
+## Implementation record
+
+The editor now opens a native PNG save dialog in the folder containing the current graph, suggests `frame-000000.png` for frame zero (with the selected frame number), and writes captured PNG data through the Tauri host. The status area reports the saved path only after the file is written. Canceling returns to Ready without writing. The user confirmed that the native picker opens.
+
+`cargo fmt --check` and `cargo test --locked --offline --manifest-path gui/src-tauri/Cargo.toml` pass. The Rust tests verify PNG byte writing and invalid data rejection. `node --test tests/editor.test.js` passes all three tests; the editor test stubs the native dialog/IPC and verifies the selected-frame PNG is written to a project-relative path with expected dimensions and pixels, including cancellation behavior.
 
 ## Objective
 
 Make **File → Export PNG** reliably save the currently selected frame as a PNG in the open scene's project folder. The exported image must retain the scene's full configured resolution, regardless of preview zoom, pan, or focus mode.
 
-## Current findings
+## Original findings
 
 - `gui/src/playback.js` captures the current WebGL frame with `canvas.toBlob()`, creates an `<a download>` link, and clicks it. It reports an exported filename after the click, but does not choose or control the destination.
 - `gui/src-tauri/src/main.rs` provides a native file dialog for opening or creating scene JSON files. There is no native PNG destination dialog or PNG file-writing command.
@@ -43,7 +49,7 @@ Make **File → Export PNG** reliably save the currently selected frame as a PNG
 ## Boundaries
 
 - Do not change graph schema, renderer output, project settings, timeline behavior, or CLI sequence rendering.
-- Do not write generated PNGs into the repository checkout or a global downloads folder by default.
+- Do not default to the Scene Builder checkout or a global downloads folder; default to the open graph's parent directory, including when the user's project itself is inside a repository.
 - Do not silently overwrite files or claim success before the file has been written.
 - Do not add a project manifest solely to determine the export directory; use the open graph's parent directory.
 

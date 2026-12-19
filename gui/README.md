@@ -20,7 +20,7 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 
 ## Review and export
 
-Use **Play** to start from the current frame and **Pause** to stop there. Drag the slider or use its arrow keys for individual frames. Playback stops at the last frame. Play again to restart. For a still, pause and use **File → Export PNG**. The file uses the project dimensions regardless of zoom. Use the [CLI](../cli/README.md) for a numbered sequence.
+Use **Play** to start from the current frame and **Pause** to stop there. Drag the slider or use its arrow keys for individual frames. Playback stops at the last frame. Play again to restart. For a still, pause and use **File → Export PNG**. A native save dialog opens in the folder containing the scene graph and suggests a frame-specific PNG name. Confirm the location to save the current frame at the project dimensions, regardless of preview zoom. Cancel to return without exporting. Use the [CLI](../cli/README.md) for a numbered sequence.
 
 - Wheel over the image to zoom from Fit to 800%. Drag to pan. Preview **Focus** keeps the timeline with the image.
 - Wheel over the graph to zoom. With its canvas focused, use `+`, `-` and `0` for zoom and Fit. Graph **Focus** pauses playback.

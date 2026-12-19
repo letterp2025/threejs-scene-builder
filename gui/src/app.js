@@ -12,7 +12,7 @@ const { invoke } = window.__TAURI__.core;
 const cli = (...args) => invoke('scene', { args });
 const state = { entries: [], frame: 0, selected: null };
 let busy = false;
-const playback = initPlayback(state, cli);
+const playback = initPlayback(state, cli, invoke);
 let focusMode = null;
 let focusOrigin = null;
 

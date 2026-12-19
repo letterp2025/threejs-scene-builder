@@ -1,7 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::Engine;
 use serde_json::Value;
-use std::{path::Path, process::Command};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 #[tauri::command]
 fn initial_graph() -> Option<String> {
@@ -23,6 +28,73 @@ async fn choose(create: bool) -> Result<Option<String>, String> {
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn choose_png_export(graph_file: String, frame: u32) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let graph_path = Path::new(&graph_file);
+        let graph_path = if graph_path.is_absolute() {
+            graph_path.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .map_err(|error| error.to_string())?
+                .join(graph_path)
+        };
+        let project_dir = graph_path
+            .parent()
+            .ok_or_else(|| "Could not determine the scene project folder".to_owned())?;
+        let file_name = format!("frame-{frame:06}.png");
+        let path = rfd::FileDialog::new()
+            .add_filter("PNG image", &["png"])
+            .set_directory(project_dir)
+            .set_file_name(&file_name)
+            .save_file();
+
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        if !path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
+        {
+            return Err("Choose a filename ending in .png".to_owned());
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn write_png(path: String, data_url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || write_png_file(&PathBuf::from(path), &data_url))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn write_png_file(output: &Path, data_url: &str) -> Result<String, String> {
+    if !output
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
+    {
+        return Err("Choose a filename ending in .png".to_owned());
+    }
+    let encoded = data_url
+        .strip_prefix("data:image/png;base64,")
+        .ok_or_else(|| "PNG capture returned an unsupported image format".to_owned())?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|error| format!("Could not decode captured PNG: {error}"))?;
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("Captured data is not a valid PNG file".to_owned());
+    }
+
+    fs::write(output, bytes)
+        .map_err(|error| format!("Could not save PNG to {}: {error}", output.display()))?;
+    Ok(output.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -64,7 +136,59 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![choose, scene, initial_graph])
+        .invoke_handler(tauri::generate_handler![
+            choose,
+            choose_png_export,
+            write_png,
+            scene,
+            initial_graph
+        ])
         .run(tauri::generate_context!())
         .expect("Could not start Scene Builder");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write_png_file;
+    use base64::Engine;
+    use std::{
+        fs,
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    fn temporary_output() -> (PathBuf, PathBuf) {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock is after Unix epoch")
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!("scene-builder-export-{unique}"));
+        fs::create_dir(&directory).expect("create temporary export directory");
+        (directory.clone(), directory.join("frame-000000.png"))
+    }
+
+    #[test]
+    fn writes_captured_png_bytes_to_the_chosen_path() {
+        const CAPTURE: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6xsAAAAASUVORK5CYII=";
+        let (directory, output) = temporary_output();
+
+        let saved = write_png_file(&output, CAPTURE).expect("write PNG");
+        let expected = base64::engine::general_purpose::STANDARD
+            .decode(CAPTURE.trim_start_matches("data:image/png;base64,"))
+            .expect("decode fixture");
+        assert_eq!(saved, output.to_string_lossy());
+        assert_eq!(fs::read(&output).expect("read PNG"), expected);
+
+        fs::remove_dir_all(directory).expect("remove temporary export directory");
+    }
+
+    #[test]
+    fn rejects_non_png_data_without_creating_a_file() {
+        let (directory, output) = temporary_output();
+
+        assert!(write_png_file(&output, "data:image/jpeg;base64,Zm9v").is_err());
+        assert!(!output.exists());
+
+        fs::remove_dir_all(directory).expect("remove temporary export directory");
+    }
 }
