@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Scene Builder</title>
+<link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<body>
+<header><strong><i></i>Scene Builder</strong><button id="create">New scene</button><button id="open">Open</button>
+<span id="filename">No scene open</span><button id="reload" disabled>Reload</button><button id="save" disabled>Export PNG</button></header>
+<main>
+<aside><h2>Library</h2><input id="search" type="search" placeholder="Find a node or effect" aria-label="Search library"><div id="catalog"></div></aside>
+<section>
+<div class="strip"><h2>Preview</h2><span id="resolution"></span></div>
+<div id="monitor"><img id="preview" hidden alt="Rendered scene"><div id="welcome"><div class="plate"></div>
+<h1>Start with film grain</h1><p>A full-frame plate with editable colors, density and motion.</p>
+<button id="starter" class="primary">Create grain scene</button></div></div>
+<div class="strip"><h2>Scene graph</h2><span id="output"></span></div><div id="graph"></div>
+</section>
+<aside><h2>Inspector</h2><div id="inspector"></div></aside>
+</main>
+<footer><div id="timeline"></div></footer>
+<div id="status" role="status">Open a scene or create a new graph.</div>
+</body></html>

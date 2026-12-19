@@ -1,5 +1,5 @@
 # Reusable Elements
 
-Add reusable `ELM-...` visual subgraphs here. An element groups nodes into a visual object, layer, texture, or effect and exposes only the properties and ports useful to scenes.
+Use [ELM-noise-grain](ELM-noise-grain/element.json) as the example. Each `element.json` lists pinned atomic nodes, their property overrides and links. Map public property keys to child properties with `expose`. Select a child layer as `output`. The catalog derives property types, ranges and defaults. Schema 1 supports one level of composition with one public layer output.
 
-The existing `ELM-noise-grain` source remains in the VPS repository until a planned migration can make this its single canonical home. Do not create a duplicate copy. See the [task order](../../docs/TASKS/TASK-ORDER_THREEJS_CLI.md).
+STY-01 uses the migrated VPS [grain shader](../../cli/browser/grain.js). Two-pixel samples use nearest filtering. Shifting wrapped texture coordinates keeps the plate full frame. Use a sample size that divides both output dimensions.

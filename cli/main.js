@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { check, defaults, definition, search, settings } from './catalog.js';
+import { build, create } from './graph.js';
+
+const commands = {
+  list: '', search: 'TERM', inspect: 'DEFINITION',
+  new: 'FILE [width=1920 height=1080 fps=30 frames=120]', read: 'FILE',
+  add: 'FILE ID DEFINITION [key=value ...]', animate: 'FILE ID ANIMATION TARGET [key=value ...]',
+  set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID',
+  connect: 'FILE FROM.port TO.port', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
+  validate: 'FILE', build: 'FILE [FRAME]', preview: 'FILE [FRAME] [OUTPUT.png]',
+  render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]'
+};
+
+function assign(props, schema, pairs) {
+  for (const pair of pairs) {
+    const index = pair.indexOf('=');
+    const key = pair.slice(0, index);
+    const value = pair.slice(index + 1);
+    check(index > 0 && value.trim() && Object.hasOwn(schema, key), 'Expected a known key=value, got ' + pair);
+    props[key] = ['number','integer'].includes(schema[key].type) ? Number(value) : value;
+  }
+}
+
+function edit(graph, cmd, args) {
+  const [id, ref, target] = args;
+  const items = [...graph.nodes, ...graph.timeline];
+  const item = items.find(n => n.id === id);
+  switch (cmd) {
+    case 'new':
+    case 'settings':
+      assign(graph.settings, settings, args);
+      break;
+    case 'add':
+    case 'animate': {
+      const d = definition(ref);
+      const clip = cmd === 'animate';
+      check(clip === (d.kind === 'animation'), 'Use animate for animations and add for nodes or elements');
+      const props = defaults(d.properties);
+      if (clip) props.duration = graph.settings.frames;
+      assign(props, d.properties, args.slice(clip ? 3 : 2));
+      if (clip && !args.slice(3).some(pair => pair.startsWith('duration='))) {
+        props.duration = graph.settings.frames - props.start;
+      }
+      const node = { id, ref, version: d.version, props };
+      if (clip) graph.timeline.push({ ...node, target });
+      else {
+        graph.nodes.push(node);
+        if (!graph.output && d.outputs.layer) graph.output = id + '.layer';
+      }
+      break;
+    }
+    case 'set':
+      check(item, 'Unknown instance ' + id);
+      assign(item.props, definition(item.ref).properties, args.slice(1));
+      break;
+    case 'remove':
+      check(item, 'Unknown instance ' + id);
+      graph.nodes = graph.nodes.filter(n => n.id !== id);
+      graph.timeline = graph.timeline.filter(n => n.id !== id && n.target !== id);
+      graph.links = graph.links.filter(e => ![e.from,e.to].some(p => p.startsWith(id + '.')));
+      if (graph.output?.startsWith(id + '.')) graph.output = null;
+      break;
+    case 'connect':
+      graph.links.push({ from: id, to: ref });
+      break;
+    case 'disconnect':
+      check(graph.links.some(e => e.to === id), 'No connection to ' + id);
+      graph.links = graph.links.filter(e => e.to !== id);
+      break;
+    case 'output':
+      graph.output = id;
+      break;
+    default: throw new Error('Unknown operation ' + cmd);
+  }
+}
+
+function save(file, graph, fresh) {
+  mkdirSync(dirname(file), { recursive: true });
+  const contents = JSON.stringify(graph, null, 2) + '\n';
+  if (fresh) return writeFileSync(file, contents, { flag: 'wx' });
+  const temp = file + '.' + randomUUID() + '.tmp';
+  try {
+    writeFileSync(temp, contents, { flag: 'wx' });
+    renameSync(temp, file);
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+
+async function run(cmd, ...params) {
+  if (!cmd || ['help','--help','-h'].includes(cmd)) return { commands };
+  check(Object.hasOwn(commands, cmd), 'Unknown command. Run threejs-cli help');
+  const usage = commands[cmd];
+  const required = usage.split('[')[0].trim().split(' ').filter(s => s && s !== '...').length;
+  check(params.length >= required && (usage.includes('...') || cmd === 'new' ||
+    params.length <= (usage ? usage.split(' ').length : 0)), 'Usage: ' + cmd + ' ' + usage);
+  const [path, ...args] = params;
+  if (cmd === 'inspect') return { entry: definition(path) };
+  if (cmd === 'list' || cmd === 'search') return { entries: search(path) };
+  check(/\.json$/i.test(path), 'Expected a .json graph file');
+  const file = resolve(path);
+  const dir = dirname(file);
+  const graph = cmd === 'new' ? create() : JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  const result = { file, graph };
+  if (cmd === 'read') {
+    build(graph, dir, 0, true);
+    return result;
+  }
+  if (cmd === 'validate' || cmd === 'build') {
+    const plan = build(graph, dir, Number(args[0] ?? 0));
+    return { ...result, valid: true, plan };
+  }
+  if (['render','preview','snapshot'].includes(cmd)) {
+    const first = Number(args[0] ?? 0);
+    const range = cmd === 'render';
+    build(graph, dir, first);
+    const { render } = await import('./render.js');
+    return { ...result, ...await render(graph, file, first, range ? Number(args[1]) : first,
+      range ? args[2] : args[1], cmd === 'snapshot', range) };
+  }
+  // Permit replacing a missing asset or removing a broken link before validation.
+  edit(graph, cmd, args);
+  build(graph, dir, 0, true);
+  save(file, graph, cmd === 'new');
+  return result;
+}
+
+try {
+  const result = await run(...process.argv.slice(2));
+  console.log(JSON.stringify({ ok: true, ...result }));
+} catch (error) {
+  console.error(JSON.stringify({ ok: false, command: process.argv[2], error: error.message }));
+  process.exitCode = 1;
+}

@@ -1,0 +1,29 @@
+{
+  "id": "ELM-noise-grain",
+  "kind": "element",
+  "version": "1.0.0",
+  "description": "White grain on black · STY-01",
+  "example": "add bg ELM-noise-grain",
+  "limits": "Sample size must divide both dimensions.",
+  "style": "STY-01",
+  "nodes": [
+    {
+      "id": "field",
+      "ref": "NODE-texture-grain",
+      "version": "1.0.0",
+      "props": {}
+    }
+  ],
+  "links": [],
+  "output": "field.layer",
+  "expose": {
+    "backgroundColor": "field.backgroundColor",
+    "grainColor": "field.grainColor",
+    "sampleSize": "field.sampleSize",
+    "threshold": "field.threshold",
+    "opacity": "field.opacity",
+    "seed": "field.seed",
+    "offsetX": "field.offsetX",
+    "offsetY": "field.offsetY"
+  }
+}

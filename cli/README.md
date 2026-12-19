@@ -1,5 +1,51 @@
 # CLI and Runtime
 
-This folder is the planned home for the `threejs-cli` command, shared graph runtime, renderer, and optional Python GUI. The CLI will read versioned entries from `../library/`, edit project-owned graph JSON, validate it, and render previews or timed output.
+Run `npm ci` from the checkout, then use `node cli/main.js` or `npm run --silent cli --`. The package declares the bin name `threejs-cli`. Run `help` to discover commands. Local CLI edits work without a browser. For rendering, install Chrome or Edge or set `THREEJS_BROWSER` to the path of a Chromium executable with WebGL 2.
 
-No CLI or runtime is implemented yet. See the [task order](../docs/TASKS/TASK-ORDER_THREEJS_CLI.md).
+## Author and revise
+
+```powershell
+node cli/main.js list
+node cli/main.js search grain
+node cli/main.js inspect ELM-noise-grain
+node cli/main.js new output/demo/scene.graph.json width=1920 height=1080 frames=120 fps=30
+node cli/main.js add output/demo/scene.graph.json bg ELM-noise-grain
+node cli/main.js validate output/demo/scene.graph.json
+node cli/main.js preview output/demo/scene.graph.json 0 still.png
+node cli/main.js set output/demo/scene.graph.json bg opacity=0.035 "grainColor=#ffffff"
+node cli/main.js animate output/demo/scene.graph.json pulse ANM-grain-flicker bg start=0 duration=120 interval=3
+node cli/main.js add output/demo/scene.graph.json subject NODE-mesh-box
+node cli/main.js connect output/demo/scene.graph.json bg.layer subject.background
+node cli/main.js output output/demo/scene.graph.json subject.layer
+node cli/main.js animate output/demo/scene.graph.json turn ANM-rotate subject degrees=180
+node cli/main.js build output/demo/scene.graph.json 45
+node cli/main.js preview output/demo/scene.graph.json 45 revised.png
+node cli/main.js render output/demo/scene.graph.json 0 119 frames
+```
+
+Paths passed after a frame resolve relative to the graph unless absolute. Use a dedicated output directory. Existing same-named frames and receipts are replaced. `render` includes both endpoints and writes six-digit PNG names. `preview FILE [FRAME] [OUTPUT.png]` defaults to frame zero and `preview.png`. `snapshot FILE [FRAME]` returns base64 PNG data in memory for the desktop client. PNG receipts record the graph, first frame plan, browser version and frame interval. Keep the original assets available.
+
+## Edit operations
+
+| Operation after the command name | Effect |
+|---|---|
+| `read FILE` | Inspect a draft, including nodes, links and timeline |
+| `settings FILE frames=240 fps=24` | Change output settings. Existing clip lengths stay explicit |
+| `add FILE amount NODE-value-number value=0.1` | Add a numeric control |
+| `connect FILE amount.value bg.opacity` | Override a numeric property. Remove any animation writing it first |
+| `disconnect FILE bg.opacity` | Restore the saved local value |
+| `set FILE pulse interval=4 depth=0.2` | Edit an animation instance |
+| `remove FILE ID` | Remove an instance, its links and any attached clips |
+| `validate FILE` | Require a valid output and resolve the graph at frame zero |
+| `build FILE FRAME` | Return an evaluated plan without launching a browser |
+
+Success writes a JSON object with `ok: true` to stdout. Errors return exit code 1 and JSON on stderr. For example, if `bg/field.sampleSize` cannot divide the dimensions, set a common divisor on `bg`. Invalid edits fail before replacing the graph. Use one writer per graph.
+
+## Graph schema 1
+
+- `runtime` pins builder and Three.js versions. Definitions resolve by exact `ref` and `version` from the checkout. Restore the matching release for older graphs.
+- `settings` stores width, height, fps and frame count. Valid indices run from zero through frames minus one. Time in seconds equals frame divided by fps.
+- `nodes` contains instances with unique `id`, stable definition `ref`, `version` and explicit `props`. IDs start with a letter followed by letters, digits, underscores or hyphens. A file node accepts a PNG or JPEG below the graph directory, for example `file=assets/plate.png`.
+- `links` stores pairs such as `{"from":"bg.layer","to":"subject.background"}`. Connect matching types. A port has one writer and the graph must be acyclic.
+- `timeline` contains animation instances with a `target` instance ID. See [track rules](../library/animations/README.md). `output` selects one layer. Drafts may have no output.
+- [Catalog](catalog.js) derives schemas from trusted manifests. [Graph evaluation](graph.js) expands elements and resolves dependencies. [Rendering](render.js) fulfills local browser module requests in memory. If a render fails, check the browser path, WebGL 2 support, image decoding and output dimensions. The tool needs no persistent server or per-scene script.

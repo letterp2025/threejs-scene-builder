@@ -1,0 +1,54 @@
+{
+  "id": "NODE-mesh-box",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Lit 3D box over an optional background layer",
+  "example": "add subject NODE-mesh-box",
+  "limits": "Fixed camera and studio lights.",
+  "implementation": "box",
+  "inputs": {
+    "background": {
+      "type": "layer",
+      "required": false
+    }
+  },
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "color": {
+      "label": "color",
+      "type": "color",
+      "default": "#ff6517",
+      "unit": "sRGB",
+      "help": "Six digit hex color"
+    },
+    "size": {
+      "label": "size",
+      "type": "number",
+      "default": 1.5,
+      "min": 0.01,
+      "max": 10,
+      "unit": "units",
+      "help": "Length of each side"
+    },
+    "rotation": {
+      "label": "rotation",
+      "type": "number",
+      "default": 35,
+      "min": -36000,
+      "max": 36000,
+      "unit": "degrees",
+      "help": "Yaw around the vertical axis"
+    },
+    "x": {
+      "label": "x",
+      "type": "number",
+      "default": 0,
+      "min": -100,
+      "max": 100,
+      "unit": "units",
+      "help": "Horizontal center"
+    }
+  }
+}

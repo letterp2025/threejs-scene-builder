@@ -1,0 +1,20 @@
+{
+  "name": "threejs-scene-builder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "threejs-cli": "cli/main.js"
+  },
+  "scripts": {
+    "cli": "node cli/main.js",
+    "app": "cargo run --locked --manifest-path gui/src-tauri/Cargo.toml --"
+  },
+  "dependencies": {
+    "playwright-core": "1.56.0",
+    "three": "0.170.0"
+  }
+}

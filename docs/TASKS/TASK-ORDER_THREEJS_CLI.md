@@ -1,6 +1,10 @@
 # Task Order: Three.js CLI Node Authoring
 
-**Task ID:** THREEJS-CLI-001 | **Status:** Proposed; planning only | **Last updated:** 2026-12-19
+**Task ID:** THREEJS-CLI-001 | **Status:** Initial CLI and Tauri implementation | **Last updated:** 2026-12-19
+
+## Implementation record
+
+See the [CLI reference](../../cli/README.md), [desktop instructions](../../gui/README.md) and [grain evaluation](../EVALUATION.md). The following sections preserve the original requirements and implementation sequence. The current implementation uses direct graph interpretation, JSON manifests, shared JavaScript operations and Tauri subprocess calls. The migrated grain is a single-node element. The desktop uses PNG snapshots. Human interaction review remains open.
 
 ## Objective
 
@@ -27,7 +31,7 @@ Treat the editable graph as a versioned scene specification and the only scene-s
 Keep the CLI/runtime and reusable library in one standalone repository so their graph schema and versions can evolve together. The repository layout is provisionally `cli/` for the runnable tool and `library/nodes/`, `library/elements/`, and `library/animations/` for reusable content. VPS remains a separate video workflow and project-data system that may consume the toolchain through an explicit integration later.
 
 - The standalone repository's `library/nodes/` holds reusable atomic operations: stable IDs, typed ports, property schemas, implementation/version information, examples, and docs.
-- Its `library/elements/` holds reusable compound visual graphs, styles, and exposed properties. The current `ELM-noise-grain` source is in VPS and has a Three.js builder with explicit, seeded parameters; migrate it as a single canonical entry before creating a second copy.
+- Its `library/elements/` holds reusable compound visual graphs, styles, and exposed properties. The migrated grain entry lives in the standalone library. VPS retains its external catalog reference.
 - Its `library/animations/` holds reusable time-driven graphs or tracks, target-property bindings, and Three.js implementations. Existing VPS motion recipes stay in VPS until individually reviewed for compatibility and migration.
 
 Do not copy an element or animation into the node library just to make it available to a graph. Let a scene instantiate an `ELM-...` compound graph or attach an `ANM-...` motion graph to compatible exposed properties. Use an adapter/reference node only when an existing code-backed library entry needs a bridge to the graph runtime. Preserve existing IDs, and expose only animation implementations that are compatible with Three.js or have a clearly specified conversion.
@@ -40,9 +44,7 @@ Use stable node IDs shaped like `NODE-<domain>-<name>`, with a package folder pe
 library/nodes/
 `-- NODE-geometry-box/
     |-- node.json          # ID, version, description, ports, property schema
-    |-- implementation.js # reusable Three.js operation or explicit library adapter
-    |-- README.md          # usage, limits, examples, related nodes
-    `-- examples/
+    `-- (examples and limits are inline in node.json)
 ```
 
 Keep the node's semantic version in its metadata rather than changing its ID for every compatible revision. Node implementation files define reusable behavior; scene authors configure node instances through graph JSON and do not write one-off scripts. Use property labels, types, defaults, units, valid ranges, and help text in the schema so both an AI and the GUI can understand safe edits. Keep graph instance IDs separate from reusable node definition IDs. Finalize the exact schema and naming in the technical spike before adding many nodes.
@@ -151,7 +153,7 @@ Do not store project-specific graphs, renders, assets, private paths, or user se
 - Documentation distinguishes node authoring graphs from Three.js runtime scene graphs and explains what existing ELM/ANM library entries can be used directly.
 - No project media, generated renders, local settings, machine-specific paths, or unrelated files are committed.
 
-## Open design questions to resolve in phase 1
+## Original design questions
 
 - Can the shared runtime interpret the graph directly, or does it need transient internal compilation? Any compiled output should be tool-managed; the scene graph remains the only editable scene source.
 - How should code-backed legacy elements expose a compound graph interface while implementations are gradually represented as atomic nodes?
@@ -167,7 +169,7 @@ Planning only. No `threejs-cli` tool, node library, graph schema, renderer, or G
 ## Related documents
 
 - [VPS Three.js guide](https://github.com/letterp2025/video-production-system/blob/main/guides/THREEJS_GUIDE.md)
-- [Current VPS noise grain entry](https://github.com/letterp2025/video-production-system/blob/main/libraries/visual_elements_library/ELM-noise-grain/NOTES.md)
+- [VPS noise grain reference](https://github.com/letterp2025/video-production-system/blob/main/libraries/visual_elements_library/ELM-noise-grain/NOTES.md)
 - [Current VPS noise grain style contract](https://github.com/letterp2025/video-production-system/blob/main/libraries/visual_elements_library/ELM-noise-grain/styles/white-on-black-STY-01/STYLE.md)
 - [Current VPS visual animations library](https://github.com/letterp2025/video-production-system/blob/main/libraries/visual_animations_library/README.md)
 - [Current VPS visual animation recipe template](https://github.com/letterp2025/video-production-system/blob/main/libraries/visual_animations_library/ANIMATION_TEMPLATE.md)

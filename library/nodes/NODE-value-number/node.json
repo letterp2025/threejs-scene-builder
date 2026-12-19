@@ -1,0 +1,24 @@
+{
+  "id": "NODE-value-number",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Drive one or more numeric properties",
+  "example": "add strength NODE-value-number",
+  "limits": "Connect to numeric properties only.",
+  "implementation": "number",
+  "inputs": {},
+  "outputs": {
+    "value": "number"
+  },
+  "properties": {
+    "value": {
+      "label": "value",
+      "type": "number",
+      "default": 0.05,
+      "min": -100000,
+      "max": 100000,
+      "unit": "scalar",
+      "help": "Must fit every connected input"
+    }
+  }
+}

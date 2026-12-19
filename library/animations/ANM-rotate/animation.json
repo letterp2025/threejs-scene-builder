@@ -1,0 +1,44 @@
+{
+  "id": "ANM-rotate",
+  "kind": "animation",
+  "version": "1.0.0",
+  "description": "Turn a subject around its vertical axis",
+  "example": "animate spin ANM-rotate subject",
+  "limits": "Restores base rotation after the clip.",
+  "properties": {
+    "start": {
+      "label": "start",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "First active frame"
+    },
+    "duration": {
+      "label": "duration",
+      "type": "integer",
+      "default": 120,
+      "min": 1,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Active frame count"
+    },
+    "degrees": {
+      "label": "degrees",
+      "type": "number",
+      "default": 360,
+      "min": -36000,
+      "max": 36000,
+      "unit": "degrees",
+      "help": "Relative turn during clip"
+    }
+  },
+  "tracks": [
+    {
+      "key": "rotation",
+      "mode": "linear",
+      "amount": "degrees"
+    }
+  ]
+}

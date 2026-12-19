@@ -1,0 +1,22 @@
+{
+  "id": "NODE-image-file",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Full frame local PNG or JPEG",
+  "example": "add plate NODE-image-file file=assets/bg.png",
+  "limits": "Stretches image to output dimensions.",
+  "implementation": "image",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "file": {
+      "label": "file",
+      "type": "asset",
+      "default": "image.png",
+      "unit": "path",
+      "help": "Path relative to the graph"
+    }
+  }
+}

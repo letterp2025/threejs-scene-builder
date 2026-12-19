@@ -1,0 +1,81 @@
+{
+  "id": "ANM-grain-flicker",
+  "kind": "animation",
+  "version": "1.0.0",
+  "description": "Seeded flicker and stepped grain movement",
+  "example": "animate jitter ANM-grain-flicker bg",
+  "limits": "Restores base values outside the clip.",
+  "properties": {
+    "start": {
+      "label": "start",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "First active frame"
+    },
+    "duration": {
+      "label": "duration",
+      "type": "integer",
+      "default": 120,
+      "min": 1,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Active frame count"
+    },
+    "seed": {
+      "label": "seed",
+      "type": "integer",
+      "default": 1831565813,
+      "min": 1,
+      "max": 4294967295,
+      "unit": "integer",
+      "help": "Repeatable random sequence"
+    },
+    "interval": {
+      "label": "interval",
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 10000,
+      "unit": "frames",
+      "help": "Hold each sample for this many frames"
+    },
+    "range": {
+      "label": "range",
+      "type": "integer",
+      "default": 12,
+      "min": 0,
+      "max": 8192,
+      "unit": "px",
+      "help": "Maximum displacement per axis"
+    },
+    "depth": {
+      "label": "depth",
+      "type": "number",
+      "default": 0.4,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "help": "Maximum fractional drop in opacity"
+    }
+  },
+  "tracks": [
+    {
+      "key": "opacity",
+      "mode": "random-scale",
+      "amount": "depth"
+    },
+    {
+      "key": "offsetX",
+      "mode": "random-offset",
+      "amount": "range"
+    },
+    {
+      "key": "offsetY",
+      "mode": "random-offset",
+      "amount": "range"
+    }
+  ]
+}

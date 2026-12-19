@@ -2,7 +2,7 @@
 
 ## Ownership and data
 
-- This repository owns the planned Three.js CLI/runtime and reusable `NODE`, `ELM`, and `ANM` library.
+- This repository owns the Three.js CLI/runtime and reusable `NODE`, `ELM`, and `ANM` library.
 - VPS owns video-project structures, project manifests, and its workflow integration. Keep project-specific graph files, assets, previews, and renders with their owning video project.
 - Treat graph JSON as the only scene-specific editable source. Do not require custom JavaScript or HTML files per scene.
 - Keep one canonical copy of each library entry. When migrating an entry from VPS, update its VPS references and remove duplicate implementation sources as part of the migration plan.
