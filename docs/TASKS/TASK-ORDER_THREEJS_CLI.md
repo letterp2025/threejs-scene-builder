@@ -6,7 +6,7 @@
 
 Design a standalone Three.js scene-building project, currently named `THREEJS_SCENE_BUILDER`, with a CLI command called `threejs-cli`. The project contains the CLI/runtime and its reusable `NODE`, `ELM`, and `ANM` library. An AI agent or person should be able to use the CLI to discover graph entries, inspect properties and ports, assemble a scene graph, validate it, preview it, and render a still or timed output. The scene-specific source should be a JSON node graph; users should not need to write a JavaScript or HTML file for each scene.
 
-The CLI should own the complete authoring and render workflow. A small, responsive Python GUI may provide a convenient view of nodes, properties, preview, and timeline through that same API, but it is a secondary client rather than a required part of scene creation. The graph and its values must remain editable and reproducible after the GUI closes.
+The CLI is the first complete authoring and render interface. After its graph operations, validation, and rendering workflow are usable, a Tauri desktop GUI will provide node discovery, property editing, preview, and timeline interaction through the same API. The GUI is a secondary client; it must not become a prerequisite for scene creation. The graph and its values must remain editable and reproducible after the GUI closes.
 
 ## Terminology and recommended direction
 
@@ -56,10 +56,10 @@ Use `NODE-...` for atomic operations, existing `ELM-...` IDs for saved visual su
 3. Set or revise a node's properties by name, with schema validation and clear units/defaults.
 4. Connect compatible output and input ports; request graph validation to find missing values, incompatible types, broken references, unsupported nodes, or cycles where cycles are disallowed.
 5. Build, preview, or render the graph from CLI commands and receive readable errors tied to the node and property that caused them. Save the graph JSON as the editable source; the CLI manages any internal runtime artifacts.
-6. Open the same graph in the Python GUI to browse nodes, inspect the graph, adjust supported properties, see a Three.js preview, and inspect or edit animation timing through a timeline.
+6. After the CLI workflow is established, open the same graph in the Tauri GUI to browse nodes, inspect the graph, adjust supported properties, see a Three.js preview, and inspect or edit animation timing through a timeline.
 7. Rebuild or render a selected frame from absolute time so the same frame can be recreated independently of preview playback order.
 
-The CLI and GUI should call the same documented API. The GUI must not maintain a separate node catalog, graph format, validator, or builder. For the first GUI version, graph connection editing can remain CLI/API-driven if that keeps the interface small; property editing, preview, and timeline visibility should still use the shared API.
+The CLI and Tauri GUI should use the same documented API. The GUI must not maintain a separate node catalog, graph format, validator, or builder. For the first GUI version, graph connection editing can remain CLI/API-driven if that keeps the interface small; property editing, preview, and timeline visibility should still use the shared API.
 
 ## AI-driven iterative authoring workflow
 
@@ -79,7 +79,7 @@ The intended loop is therefore **search nodes → edit graph JSON through CLI �
 
 Make the CLI command the primary AI interface. It should work as a process the AI invokes for one operation at a time and provide structured JSON results as well as readable errors. On Windows it may be distributed as a `.exe` command wrapper, but the public command and its packaging are implementation choices; the authoring contract should not depend on a particular binary format.
 
-Treat localhost as an optional way to keep a preview session or GUI connected to the same core API, not as a prerequisite for graph editing. A preview/render command may start and manage whatever internal renderer host it needs, write the requested image, and exit. Add a persistent local service only if the Python GUI or live editing proves it needs one. If added, it must use the same graph operations, validation, and renderer as the CLI.
+Treat localhost as an optional way to keep a preview session or GUI connected to the same core API, not as a prerequisite for graph editing. A preview/render command may start and manage whatever internal renderer host it needs, write the requested image, and exit. Decide during CLI/API design whether the Tauri GUI should invoke structured CLI commands or connect to a persistent local service. If a service is added, it must use the same graph operations, validation, and renderer as the CLI.
 
 For AI visual review, return a project-local image path and a structured description of the rendered graph. Keep these as separate outputs so the normal screenshot stays visually clean; offer a debug overlay as an explicit option when node identification on the image is useful.
 
@@ -87,7 +87,8 @@ For AI visual review, return a project-local image path and a structured descrip
 
 | Data | Source of truth / location |
 |---|---|
-| CLI, shared runtime, and Python GUI | Standalone `THREEJS_SCENE_BUILDER/cli/` |
+| CLI, shared runtime, and renderer | Standalone `THREEJS_SCENE_BUILDER/cli/` |
+| Tauri desktop GUI | Standalone `THREEJS_SCENE_BUILDER/gui/`, implemented after the CLI workflow is established |
 | Reusable Three.js node definitions | Standalone `THREEJS_SCENE_BUILDER/library/nodes/` |
 | Reusable Three.js elements and animations | Standalone `THREEJS_SCENE_BUILDER/library/elements/` and `library/animations/`; migrate compatible entries from VPS without keeping duplicate sources |
 | Existing non-Three.js visual elements and motion recipes | VPS `libraries/visual_elements_library/` and `libraries/visual_animations_library/`; these remain owned by VPS |
@@ -107,7 +108,7 @@ Do not store project-specific graphs, renders, assets, private paths, or user se
 - Validate node IDs and versions, property types and bounds, required inputs, connection compatibility, missing assets, unsupported adapters, and graph constraints before building. Report actionable errors with graph/node/property context.
 - Pin or explicitly record the Three.js runtime, node definition versions, and build settings used for a scene. Make randomness seeded and frame evaluation time-based so repeat builds and requested frames are reproducible.
 - Preserve a clear build receipt or inspectable runtime report so a person can review what was built. The editable graph remains the sole scene-specific source of truth; do not require users to edit generated scene code.
-- Supply a lightweight Python GUI that uses the shared CLI/API for node discovery, graph inspection, property editing, preview, and timeline viewing. Keep rendering and scene logic in the Three.js toolchain; do not duplicate it in Python.
+- Supply a Tauri desktop GUI after the CLI workflow is established. It uses the shared CLI/API for node discovery, graph inspection, property editing, preview, and timeline viewing. Keep rendering and scene logic in the Three.js toolchain; do not duplicate it in the GUI.
 - Represent animation as explicit, inspectable tracks that target node instance properties and use frame or second timing, documented interpolation/easing, and deterministic absolute-time evaluation.
 - Treat reusable elements as compound subgraphs and animations as time-driven subgraphs or track bundles with declared target-property interfaces. Integrate existing library entries by stable ID; use explicit adapters for legacy code-backed entries and compatibility checks for tool-specific implementations. Do not claim Blender-only or otherwise incompatible recipes work in Three.js automatically.
 - Start the first integration example from `ELM-noise-grain`, whose current Three.js builder provides a concrete parameterized element and deterministic still. Move it into the standalone Three.js library as the canonical entry and update VPS references; do not retain duplicate implementation sources.
@@ -120,17 +121,19 @@ Do not store project-specific graphs, renders, assets, private paths, or user se
 - It does not reorganize the general VPS visual libraries. Migrate only entries selected for the standalone Three.js library, preserving VPS ownership of entries for other tools.
 - It does not add VPS workbench integration, automatic renderer selection, or project-wide media/data management in the initial implementation.
 - It does not make speed claims until a representative scene workflow is measured, including initial node/tool setup and user revision time.
-- It does not require Tauri. The planned interface is a lightweight Python GUI; choose its GUI toolkit during implementation planning based on installed/runtime constraints and preview integration.
+- The planned desktop interface is Tauri. Implement it after the CLI authoring and rendering workflow is usable. Keep the GUI focused on human interaction and connect it to the existing graph API rather than creating a parallel scene system.
 - Do not add a node merely to make a demo graph look complete. Each node needs a clear contract, validation behavior, and a reusable use case.
 
 ## Implementation phases
 
-1. **Technical spike and format decision:** define the smallest typed graph and node schema. Wrap or adapt `ELM-noise-grain` without duplicating its builder. Prove that the CLI can interpret a graph, apply a property edit, report a validation error, and render a deterministic still without scene-specific JavaScript or HTML. Decide whether internal transient compilation is needed, and define the JSON graph/API boundary used by the CLI and optional Python GUI.
-2. **Node registry and docs:** establish the standalone library layout, stable ID/version conventions, property/port schema, catalog search, and node-authoring guide. Define how an element publishes a reusable subgraph and how an animation publishes target bindings and time tracks. Migrate the first compatible Three.js element as one canonical entry, updating VPS references so no duplicate source remains. Document compatibility and wrappers for existing code-backed entries.
-3. **CLI and graph API:** implement list/search/inspect, graph creation, node and connection CRUD, property edits, validation, build, preview/still/frame commands, and timed rendering. Return structured output suitable for scripts and AI agents, with useful human-readable errors. Keep per-scene source in graph JSON and route all builds through the shared runtime.
-4. **Scene and timeline model:** implement deterministic scene evaluation and track timing. Support repeatable stills and selected-frame previews before adding broad animation coverage. Record the time base, interpolation, easing, and random seed in the graph/build contract.
-5. **Python GUI:** implement node browsing/search, graph and property inspection/editing, Three.js preview, and timeline viewing/editing through the shared API. Keep the first interface focused and responsive.
-6. **Workflow evaluation and documentation:** use a representative VPS visual, measure first build and one property-driven revision, check that a human can make the intended edit, record limitations, update relevant library/tool guides, and commit the reviewed implementation as one logical change.
+1. **Graph and runtime contract:** define the versioned graph format, stable definition IDs and versions, scene-local instance IDs, typed ports, property schemas, and the CLI's structured input/output contract. Decide how the runtime resolves definitions and whether it interprets graphs directly or uses tool-managed transient compilation. Prove a small graph can be interpreted, edited, validated, and rendered as a deterministic still without scene-specific JavaScript or HTML.
+2. **Shared Three.js runtime and node registry:** implement the graph loader, node registry, validation primitives, renderer host, and reusable node implementation interface. Keep node behavior implemented once in shared code; keep node properties and graph composition declarative. Define how the runtime reports implementation and dependency versions.
+3. **Reusable library and first element:** establish `NODE` manifests, stable IDs/version conventions, ports and property schemas, catalog search, and node-authoring documentation. Define element subgraphs and animation target interfaces. Migrate `ELM-noise-grain` as the first canonical Three.js library entry and update VPS references so there is no duplicate implementation source.
+4. **CLI authoring operations:** implement catalog list/search/inspect, graph creation and reading, node and connection CRUD, property edits, validation, and structured machine-readable results. Provide clear terminal errors with graph/node/property context.
+5. **Rendering and time model:** implement build, PNG preview/still, selected-frame, and timed rendering commands through the shared runtime. Define deterministic absolute-time animation evaluation, interpolation/easing, seeded randomness, and build receipts. Prove repeatable still and selected-frame renders using `ELM-noise-grain` before adding broad animation coverage.
+6. **CLI workflow completion:** document setup and commands, package the CLI for the target development environment, and demonstrate the full AI loop: search, inspect, edit the project-owned graph, validate, render, inspect the image, revise, and render again. The CLI contract and renderer must be usable before GUI implementation starts.
+7. **Tauri desktop GUI:** create a focused desktop client in `gui/` after phase 6. Use the established CLI/API for library browsing, graph inspection, supported property editing, preview, and timeline interaction. Do not add a separate graph format, validator, catalog, renderer, or scene source. Decide whether the GUI invokes the CLI or connects to a local service before implementation.
+8. **Workflow evaluation and documentation:** use a representative VPS visual, measure first build and one property-driven revision, check that a human can make the intended edit in the GUI, record limitations, and update relevant library/tool guides.
 
 ## Acceptance checks
 
@@ -141,7 +144,7 @@ Do not store project-specific graphs, renders, assets, private paths, or user se
 - The JSON graph is the only scene-specific editable source of truth; the CLI and GUI use the same graph format, schemas, validation, and build behavior. Any generic HTML host or internal compiled runtime artifact belongs to the tool and is not created as per-scene authoring work.
 - The migrated `ELM-noise-grain` example can be instantiated by reference, its documented parameters can be edited, and a repeated still build with the same settings produces a consistent result. VPS has a maintained reference to the canonical entry and no duplicate source remains.
 - A saved element can be reused as a compound graph without exposing or rewiring its internals, and a saved animation graph can attach only to compatible exposed element properties/ports.
-- The Python GUI can browse/search nodes, display and edit supported properties, show a scene preview, and present timeline tracks tied to node properties.
+- After the CLI workflow is established, the Tauri GUI can browse/search nodes, display and edit supported properties, show a scene preview, and present timeline tracks tied to node properties through the same graph API.
 - A requested frame can be evaluated by absolute time and reproduced regardless of preview playback order; randomness is seeded or otherwise controlled.
 - The grain example can use seeded position changes and flicker settings that look random while producing the same requested frame when rendered again with the same graph, seed, and time.
 - Node definitions and graph files carry enough version information to identify the implementation used for a build.
@@ -153,13 +156,13 @@ Do not store project-specific graphs, renders, assets, private paths, or user se
 - Can the shared runtime interpret the graph directly, or does it need transient internal compilation? Any compiled output should be tool-managed; the scene graph remains the only editable scene source.
 - How should code-backed legacy elements expose a compound graph interface while implementations are gradually represented as atomic nodes?
 - Which animation data belongs in reusable `ANM-...` graph/track definitions, and how should tool-neutral recipes declare that their current implementation is Blender-specific?
-- What local API boundary best serves both CLI and Python GUI: structured CLI subcommands, a local service, or a shared library with a thin JSON protocol?
-- Which Python GUI toolkit and preview bridge are already available and light enough for this use?
+- What API boundary should the Tauri GUI use after the CLI is complete: structured CLI subprocess calls, a local service, or a shared library with a thin JSON protocol?
+- How should the Tauri webview display the Three.js preview while preserving deterministic rendering and sharing the CLI's graph state?
 - What is the minimum useful node set after the `ELM-noise-grain` integration proof, based on one representative scene brief?
 
 ## Status
 
-Planning only. No `threejs-cli` tool, node library, graph schema, or GUI has been implemented. The current model is atomic nodes → reusable element subgraphs → reusable animation graphs/tracks applied through declared target interfaces → project scene graphs. AI and human scene authors use CLI operations to create and edit graph JSON; shared runtime code and reusable node implementations are maintained inside the tool/library. Begin with the technical spike and settle the open design questions before expanding the catalogs.
+Planning only. No `threejs-cli` tool, node library, graph schema, renderer, or GUI has been implemented. The current model is atomic nodes → reusable element subgraphs → reusable animation graphs/tracks applied through declared target interfaces → project scene graphs. AI and human scene authors use CLI operations to create and edit graph JSON; shared runtime code supplies the reusable node behavior. Execute the CLI/runtime and deterministic render phases first, then build the Tauri GUI as a client of that established workflow.
 
 ## Related documents
 

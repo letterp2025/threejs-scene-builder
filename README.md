@@ -15,7 +15,8 @@ The planned reusable graph model has three levels:
 ## Repository layout
 
 ```text
-cli/                  # planned CLI, shared runtime, renderer, and optional Python GUI
+cli/                  # planned CLI, shared runtime, and renderer
+gui/                  # planned Tauri desktop client, implemented after the CLI
 library/
   nodes/              # atomic node definitions
   elements/           # reusable visual subgraphs
