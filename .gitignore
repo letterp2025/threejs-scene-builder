@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+target/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+**/cache/
+**/caches/
+**/.cache/
+**/output/
+**/renders/
+**/preview/
