@@ -2,7 +2,7 @@ import { $ } from './ui.js';
 
 const monitor = $('monitor');
 const stage = $('previewStage');
-const image = $('preview');
+let image;
 const welcome = $('welcome');
 const zoomLabel = $('previewZoomValue');
 
@@ -23,7 +23,7 @@ function clamp(value, min, max) {
 }
 
 function imageReady() {
-  return !stage.hidden && image.complete && image.naturalWidth > 0;
+  return !stage.hidden && Boolean(image);
 }
 
 function pointerOverImage(event) {
@@ -38,7 +38,7 @@ function frameRect() {
   const verticalPadding = 32;
   const availableWidth = Math.max(1, monitor.clientWidth - horizontalPadding);
   const availableHeight = Math.max(1, monitor.clientHeight - verticalPadding);
-  const ratio = image.naturalWidth / image.naturalHeight;
+  const ratio = image.width / image.height;
   fitWidth = Math.min(availableWidth, availableHeight * ratio);
   fitHeight = fitWidth / ratio;
   if (fitHeight > availableHeight) {
@@ -145,24 +145,15 @@ export function initPreview(focusMode) {
   }
 }
 
-export function showPreview(source) {
-  const oldRatio = previousRatio;
-  image.onload = () => {
-    const ratio = image.naturalWidth / image.naturalHeight;
-    if (oldRatio && Math.abs(ratio - oldRatio) > 0.001) {
-      zoom = MIN_ZOOM;
-      panX = 0;
-      panY = 0;
-    }
-    previousRatio = ratio;
-    stage.hidden = false;
-    welcome.hidden = true;
-    layout();
-  };
-  image.onerror = () => {
-    hidePreview(false);
-  };
-  image.src = source;
+export function showPreview(canvas) {
+  image = canvas;
+  const ratio = canvas.width / canvas.height;
+  if (previousRatio && Math.abs(ratio - previousRatio) > 0.001) fitImage();
+  previousRatio = ratio;
+  if (canvas.parentNode !== stage) stage.replaceChildren(canvas);
+  stage.hidden = false;
+  welcome.hidden = true;
+  layout();
 }
 
 export function hidePreview(reset = false) {

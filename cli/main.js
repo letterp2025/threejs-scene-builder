@@ -12,7 +12,7 @@ const commands = {
   set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID',
   connect: 'FILE FROM.port TO.port', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
   validate: 'FILE', build: 'FILE [FRAME]', preview: 'FILE [FRAME] [OUTPUT.png]',
-  render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]'
+  render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]', playback: 'FILE'
 };
 
 function assign(props, schema, pairs) {
@@ -106,6 +106,10 @@ async function run(cmd, ...params) {
   const dir = dirname(file);
   const graph = cmd === 'new' ? create() : JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   const result = { file, graph };
+  if (cmd === 'playback') {
+    const { playbackPlan } = await import('./playback.js');
+    return { plan: playbackPlan(graph, dir) };
+  }
   if (cmd === 'read') {
     build(graph, dir, 0, true);
     return result;

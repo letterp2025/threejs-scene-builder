@@ -23,7 +23,7 @@ node cli/main.js preview output/demo/scene.graph.json 45 revised.png
 node cli/main.js render output/demo/scene.graph.json 0 119 frames
 ```
 
-Paths passed after a frame resolve relative to the graph unless absolute. Use a dedicated output directory. Existing same-named frames and receipts are replaced. `render` includes both endpoints and writes six-digit PNG names. `preview FILE [FRAME] [OUTPUT.png]` defaults to frame zero and `preview.png`. `snapshot FILE [FRAME]` returns base64 PNG data in memory for the desktop client. PNG receipts record the graph, first frame plan, browser version and frame interval. Keep the original assets available.
+Paths passed after a frame resolve relative to the graph unless absolute. Use a dedicated output directory. Existing same-named frames and receipts are replaced. `render` includes both endpoints and writes six-digit PNG names. `preview FILE [FRAME] [OUTPUT.png]` defaults to frame zero and `preview.png`. `snapshot FILE [FRAME]` returns base64 PNG data in memory. `playback FILE` prepares the desktop editor’s base plan with animation bindings and inline image assets. The editor samples the plan at the requested frame using [shared motion code](browser/motion.js). Keep playback plans transient because they include project media. PNG receipts record the graph, first frame plan, browser version and frame interval. Keep the original assets available.
 
 ## Edit operations
 

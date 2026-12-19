@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "identifier": "studio.threejs.scene-builder",
   "build": {
-    "frontendDist": "../src"
+    "frontendDist": "../dist"
   },
   "app": {
     "withGlobalTauri": true,

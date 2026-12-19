@@ -30,8 +30,8 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         match args.first().map(String::as_str) {
             Some(
-                "list" | "read" | "new" | "set" | "settings" | "snapshot" | "add" | "animate"
-                | "output" | "remove" | "connect" | "disconnect",
+                "list" | "read" | "new" | "set" | "settings" | "playback" | "add" | "animate"
+                | "output" | "remove" | "connect" | "disconnect" | "snapshot",
             ) => (),
             _ => return Err("Unsupported graph operation".to_owned()),
         }

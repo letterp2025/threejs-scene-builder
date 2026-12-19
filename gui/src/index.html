@@ -1,29 +1,87 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Scene Builder</title>
-<link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scene Builder</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
 <body>
-<header><strong><i></i>Scene Builder</strong><button id="create">New scene</button><button id="open">Open</button>
-<span id="filename">No scene open</span><button id="reload" disabled>Reload</button><button id="save" disabled>Export PNG</button></header>
-<main>
-<aside><h2>Library</h2><input id="search" type="search" placeholder="Find a node or effect" aria-label="Search library"><div id="catalog"></div></aside>
-<section>
-<div class="strip preview-strip"><h2>Preview</h2><div class="panel-toolbar"><span id="resolution"></span>
-<button id="previewZoomOut" aria-label="Zoom out preview" title="Zoom out" disabled>−</button><output id="previewZoomValue" aria-label="Preview zoom">Fit</output>
-<button id="previewZoomIn" aria-label="Zoom in preview" title="Zoom in" disabled>+</button><button id="previewFit" disabled>Fit</button>
-<button id="previewFocus" aria-label="Focus preview" aria-pressed="false" title="Expand preview">Focus</button></div></div>
-<div id="monitor" aria-label="Rendered preview">
-<div id="previewStage" hidden><img id="preview" alt="Rendered scene"></div><div id="welcome"><div class="plate"></div>
-<h1>Start with film grain</h1><p>A full-frame plate with editable colors, density and motion.</p>
-<button id="starter" class="primary">Create grain scene</button></div></div>
-<div class="strip graph-strip"><h2>Scene graph</h2><span id="output"></span><div class="panel-toolbar graph-toolbar">
-<button id="graphZoomOut" aria-label="Zoom out scene graph" title="Zoom out">−</button><output id="graphZoomValue" aria-label="Scene graph zoom">100%</output>
-<button id="graphZoomIn" aria-label="Zoom in scene graph" title="Zoom in">+</button><button id="graphFit">Fit</button>
-<button id="graphFocus" aria-label="Focus scene graph" aria-pressed="false" title="Expand scene graph">Focus</button></div></div>
-<div id="graph" role="region" aria-label="Scene graph canvas" tabindex="0">
-<div id="graphSizer"><div id="graphCanvas"><svg id="graphEdges" aria-label="Scene graph connections"></svg><div id="graphNodes"></div>
-<p id="graphEmpty" hidden>Choose an element or node from the library.</p></div></div></div>
-</section>
-<aside><h2>Inspector</h2><div id="inspector"></div></aside>
-</main>
-<footer><div id="timeline"></div></footer>
-<div id="status" role="status">Open a scene or create a new graph.</div>
-</body></html>
+  <header>
+    <button id="file" popovertarget="commands" aria-haspopup="menu">File <span aria-hidden="true">▾</span></button>
+    <div id="commands" popover role="menu" aria-label="File">
+      <button role="menuitem" id="create">New scene…</button>
+      <button role="menuitem" id="starter">New grain scene…</button>
+      <button role="menuitem" id="open">Open scene…</button>
+      <button role="menuitem" id="reload" disabled>Reload</button>
+      <hr>
+      <button role="menuitem" id="save" disabled>Export PNG</button>
+    </div>
+    <span id="filename">No scene open</span>
+    <div id="status" role="status">Choose File to open or create a scene.</div>
+  </header>
+  <main>
+    <section id="viewer" aria-label="Preview">
+      <div class="strip">
+        <h2>Preview</h2><span id="resolution"></span>
+        <div class="panel-toolbar">
+          <button id="previewZoomOut" aria-label="Zoom out preview" disabled>−</button>
+          <output id="previewZoomValue" aria-label="Preview zoom">Fit</output>
+          <button id="previewZoomIn" aria-label="Zoom in preview" disabled>+</button>
+          <button id="previewFit" disabled>Fit</button>
+          <button id="previewFocus" aria-label="Focus preview" aria-pressed="false" title="Expand preview">Focus</button>
+        </div>
+      </div>
+      <div id="monitor" aria-label="Rendered preview">
+        <div id="previewStage" hidden></div>
+        <p id="welcome">Use File to open or create a scene.</p>
+      </div>
+      <div id="timeline" hidden>
+        <div class="track">
+          <div class="transport">
+            <button id="play" aria-label="Play" title="Play" disabled></button>
+            <output id="frameNumber" for="frame"></output>
+          </div>
+          <input id="frame" type="range" min="0" aria-label="Frame">
+          <span id="fps"></span>
+        </div>
+        <div id="clips"></div>
+      </div>
+    </section>
+    <section id="network" aria-label="Scene graph">
+      <div class="strip">
+        <h2>Scene graph</h2><span id="output"></span>
+        <div class="panel-toolbar">
+          <button id="graphZoomOut" aria-label="Zoom out scene graph">−</button>
+          <output id="graphZoomValue" aria-label="Scene graph zoom">100%</output>
+          <button id="graphZoomIn" aria-label="Zoom in scene graph">+</button>
+          <button id="graphFit">Fit</button>
+          <button id="graphFocus" aria-label="Focus scene graph" aria-pressed="false" title="Expand scene graph">Focus</button>
+        </div>
+      </div>
+      <div id="graph" role="region" aria-label="Scene graph canvas" tabindex="0">
+        <div id="graphSizer">
+          <div id="graphCanvas">
+            <svg id="graphEdges" aria-label="Scene graph connections"></svg>
+            <div id="graphNodes"></div>
+          </div>
+        </div>
+        <p id="graphEmpty" hidden>Choose an element or node from Library.</p>
+      </div>
+    </section>
+    <aside>
+      <nav role="tablist" aria-label="Sidebar">
+        <button role="tab" id="inspectTab" aria-controls="inspector">Inspector</button>
+        <button role="tab" id="libraryTab" aria-controls="library">Library</button>
+        <button role="tab" id="projectTab" aria-controls="project" title="Project settings">Project</button>
+      </nav>
+      <div role="tabpanel" id="inspector" aria-labelledby="inspectTab" hidden><p>Select a node or clip to edit it.</p></div>
+      <div role="tabpanel" id="library" aria-labelledby="libraryTab" hidden>
+        <input id="search" type="search" placeholder="Find a node or effect" aria-label="Search library">
+        <div id="catalog"></div>
+      </div>
+      <div role="tabpanel" id="project" aria-labelledby="projectTab" hidden><p>Open a scene to edit project settings.</p></div>
+    </aside>
+  </main>
+</body>
+</html>

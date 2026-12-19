@@ -1,40 +1,18 @@
 import { $, el, button, items } from './ui.js';
+import { propertyForm } from './properties.js';
 
-export function inspector(state, change, select) {
+export function inspector(state, change) {
   const pane = $('inspector');
   const g = state.graph;
   const node = items(state).find(n => n.id === state.selected);
   const def = node && state.defs.get(node.ref);
-  pane.replaceChildren(button('Scene settings', () => select(null)));
-  pane.append(el('h3', node?.id ?? 'Render settings'));
-  if (def) pane.append(el('p', def.description), el('small', def.id + '  v' + node.version));
-  const form = el('form');
-  const props = node?.props ?? g.settings;
-  for (const [key, value] of Object.entries(props)) {
-    const spec = def?.properties[key];
-    const row = el('label', spec?.label ?? key);
-    const input = el('input');
-    input.name = key;
-    input.type = spec?.type === 'color' ? 'color' : typeof value === 'number' ? 'number' : 'text';
-    if (input.type === 'number') {
-      input.step = spec?.type === 'integer' ? '1' : 'any';
-      if (spec) { input.min = spec.min; input.max = spec.max; }
-    }
-    input.required = true;
-    input.value = value;
-    row.title = spec ? spec.help + ' (' + spec.unit + ')' : key;
-    row.append(input);
-    form.append(row);
+  pane.replaceChildren();
+  if (!node) {
+    pane.append(el('p', 'Select a node or clip to edit it.'));
+    return;
   }
-  const submit = el('button', 'Save changes', 'primary');
-  form.append(submit);
-  form.onsubmit = event => {
-    event.preventDefault();
-    const pairs = [...new FormData(form)].map(([key,v]) => key + '=' + v);
-    change(node ? ['set',node.id,...pairs] : ['settings',...pairs], state.selected);
-  };
-  pane.append(form);
-  if (!node) return;
+  pane.append(el('h3', node.id), el('p', def.description), el('small', def.id + '  v' + node.version));
+  pane.append(propertyForm(node.props, def.properties, pairs => change(['set',node.id,...pairs], node.id)));
   if (def.outputs?.layer && g.output !== node.id + '.layer') {
     pane.append(button('Use as output', () => change(['output',node.id + '.layer'], node.id)));
   }

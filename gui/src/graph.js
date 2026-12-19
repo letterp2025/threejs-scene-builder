@@ -1,11 +1,10 @@
 import { $, el, button } from './ui.js';
 
 const CARD_WIDTH = 248;
-const CARD_HEIGHT = 136;
+const CARD_HEIGHT = 116;
 const HORIZONTAL_GAP = 104;
 const VERTICAL_GAP = 42;
-const PADDING = 48;
-const ANIMATION_GAP = 76;
+const PADDING = 16;
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 2.5;
 
@@ -36,14 +35,21 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+function graphLinks(graph) {
+  return [...graph.links, ...graph.timeline.map(clip => ({
+    from: clip.id, to: clip.target, animation: true,
+  }))];
+}
+
 function makeLayout(state) {
   const graph = state.graph;
-  const nodes = graph.nodes;
+  const nodes = [...graph.timeline, ...graph.nodes];
+  const links = graphLinks(graph);
   const ranks = new Map(nodes.map((node) => [node.id, 0]));
 
   for (let pass = 0; pass < nodes.length; pass += 1) {
     let changed = false;
-    for (const edge of graph.links) {
+    for (const edge of links) {
       if (!ranks.has(edge.from.split('.')[0]) || !ranks.has(edge.to.split('.')[0])) continue;
       const source = edge.from.split('.')[0];
       const destination = edge.to.split('.')[0];
@@ -78,34 +84,10 @@ function makeLayout(state) {
     });
   }
 
-  const sceneBottom = PADDING + maxRows * stepY - VERTICAL_GAP;
-  const clipsByTarget = new Map();
-  for (const clip of graph.timeline) {
-    if (!positions.has(clip.target)) continue;
-    if (!clipsByTarget.has(clip.target)) clipsByTarget.set(clip.target, []);
-    clipsByTarget.get(clip.target).push(clip);
-  }
-  const animationTop = sceneBottom + ANIMATION_GAP;
-  for (const [groupIndex, [target, clips]] of [...clipsByTarget.entries()].entries()) {
-    const targetPosition = positions.get(target);
-    clips.forEach((clip, index) => {
-      positions.set(clip.id, {
-        x: targetPosition.x + index * stepX,
-        y: animationTop + groupIndex * stepY,
-      });
-    });
-  }
-
-  const clipRows = clipsByTarget.size;
-  const animationBottom = clipRows ? animationTop + clipRows * stepY - VERTICAL_GAP : sceneBottom;
-  const lastSceneX = PADDING + maxRank * stepX + CARD_WIDTH;
-  const maxX = Math.max(lastSceneX, ...[...positions.values()].map((position) => position.x + CARD_WIDTH));
   return {
     positions,
-    width: Math.max(540, maxX + PADDING),
-    height: Math.max(280, Math.max(sceneBottom, animationBottom) + PADDING),
-    animationTop,
-    hasAnimations: clipRows > 0,
+    width: PADDING * 2 + maxRank * stepX + CARD_WIDTH,
+    height: PADDING * 2 + maxRows * stepY - VERTICAL_GAP,
   };
 }
 
@@ -129,8 +111,8 @@ function updateSurface() {
 
 function fitGraph() {
   if (!viewport || !worldWidth || !worldHeight || !viewport.clientWidth || !viewport.clientHeight) return;
-  const availableWidth = Math.max(1, viewport.clientWidth - PADDING * 2);
-  const availableHeight = Math.max(1, viewport.clientHeight - PADDING * 2);
+  const availableWidth = Math.max(1, viewport.clientWidth - 2);
+  const availableHeight = Math.max(1, viewport.clientHeight - 2);
   zoom = clamp(Math.min(availableWidth / worldWidth, availableHeight / worldHeight, 1.25), MIN_ZOOM, MAX_ZOOM);
   fitOnResize = true;
   updateSurface();
@@ -178,6 +160,8 @@ function addCard(state, item, position, selectedId, select) {
   const def = state.defs.get(item.ref);
   const kind = def?.kind ?? 'node';
   const card = button('', () => select(item.id), `graph-card ${kind}`);
+  card.style.width = `${CARD_WIDTH}px`;
+  card.style.height = `${CARD_HEIGHT}px`;
   card.style.left = `${position.x}px`;
   card.style.top = `${position.y}px`;
   card.dataset.nodeId = item.id;
@@ -237,11 +221,11 @@ function addPortMarker(point, type) {
   nodeLayer.append(marker);
 }
 
-function addDataEdges(state, positions) {
-  const graph = state.graph;
+function addEdges(state, positions) {
+  const links = graphLinks(state.graph);
   const outgoing = new Map();
   const incoming = new Map();
-  for (const edge of graph.links) {
+  for (const edge of links) {
     const sourceId = edge.from.split('.')[0];
     const destinationId = edge.to.split('.')[0];
     if (!positions.has(sourceId) || !positions.has(destinationId)) continue;
@@ -251,7 +235,7 @@ function addDataEdges(state, positions) {
     incoming.get(destinationId).push(edge);
   }
 
-  for (const edge of graph.links) {
+  for (const edge of links) {
     const sourceId = edge.from.split('.')[0];
     const destinationId = edge.to.split('.')[0];
     const source = positions.get(sourceId);
@@ -262,15 +246,16 @@ function addDataEdges(state, positions) {
     const start = edgePoint(source, sourceEdges.indexOf(edge), sourceEdges.length, 'right');
     const end = edgePoint(destination, destinationEdges.indexOf(edge), destinationEdges.length, 'left');
     const bend = Math.max(44, (end.x - start.x) * 0.48);
-    const key = `data|${edge.from}|${edge.to}`;
+    const type = edge.animation ? 'animation' : 'data';
+    const key = `${type}|${edge.from}|${edge.to}`;
     const path = svgElement('path', {
-      class: `graph-edge data-edge${selectedEdgeKey === key ? ' is-selected' : ''}`,
+      class: `graph-edge ${type}-edge${selectedEdgeKey === key ? ' is-selected' : ''}`,
       d: `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`,
-      'marker-end': 'url(#graph-arrow-data)',
+      'marker-end': `url(#graph-arrow-${type})`,
       tabindex: 0,
       role: 'button',
       'aria-pressed': String(selectedEdgeKey === key),
-      'aria-label': `${edge.from} connects to ${edge.to}`,
+      'aria-label': `${edge.from} ${edge.animation ? 'animates' : 'connects to'} ${edge.to}`,
     });
     path.dataset.edgeKey = key;
     const title = svgElement('title');
@@ -288,8 +273,8 @@ function addDataEdges(state, positions) {
       }
     });
     edgeLayer.append(path);
-    addPortMarker(start, 'data-port');
-    addPortMarker(end, 'data-port');
+    addPortMarker(start, `${type}-port`);
+    addPortMarker(end, `${type}-port`);
   }
 }
 
@@ -314,52 +299,6 @@ function selectedEdgeEndpoints() {
   if (type === 'data') return new Set([source.split('.')[0], destination.split('.')[0]]);
   if (type === 'animation') return new Set([source, destination]);
   return new Set();
-}
-
-function addAnimationEdges(state, positions) {
-  const clipsByTarget = new Map();
-  for (const clip of state.graph.timeline) {
-    if (!clipsByTarget.has(clip.target)) clipsByTarget.set(clip.target, []);
-    clipsByTarget.get(clip.target).push(clip);
-  }
-  for (const clip of state.graph.timeline) {
-    const animation = positions.get(clip.id);
-    const target = positions.get(clip.target);
-    if (!animation || !target) continue;
-    const start = { x: animation.x + CARD_WIDTH / 2, y: animation.y };
-    const clips = clipsByTarget.get(clip.target);
-    const clipIndex = clips.indexOf(clip);
-    const end = { x: target.x + CARD_WIDTH * (clipIndex + 1) / (clips.length + 1), y: target.y + CARD_HEIGHT };
-    const bend = Math.max(48, Math.abs(start.y - end.y) * 0.45);
-    const key = `animation|${clip.id}|${clip.target}`;
-    const path = svgElement('path', {
-      class: `graph-edge animation-edge${selectedEdgeKey === key ? ' is-selected' : ''}`,
-      d: `M ${start.x} ${start.y} C ${start.x} ${start.y - bend}, ${end.x} ${end.y + bend}, ${end.x} ${end.y}`,
-      'marker-end': 'url(#graph-arrow-animation)',
-      tabindex: 0,
-      role: 'button',
-      'aria-pressed': String(selectedEdgeKey === key),
-      'aria-label': `${clip.id} animation targets ${clip.target}`,
-    });
-    path.dataset.edgeKey = key;
-    const title = svgElement('title');
-    title.textContent = `${clip.id} → ${clip.target}`;
-    path.append(title);
-    path.addEventListener('pointerenter', () => setEdgeActive(path, clip.id, clip.target));
-    path.addEventListener('pointerleave', () => clearEdgeActive(path, clip.id, clip.target));
-    path.addEventListener('focus', () => setEdgeActive(path, clip.id, clip.target));
-    path.addEventListener('blur', () => clearEdgeActive(path, clip.id, clip.target));
-    path.addEventListener('click', () => toggleEdgeSelection(key));
-    path.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        toggleEdgeSelection(key);
-      }
-    });
-    edgeLayer.append(path);
-    addPortMarker(start, 'animation-port');
-    addPortMarker(end, 'animation-port');
-  }
 }
 
 function renderGraph(state, select) {
@@ -390,21 +329,14 @@ function renderGraph(state, select) {
   }
   edgeLayer.append(defs);
 
-  if (layout.hasAnimations) {
-    const lane = el('span', 'Animations', 'graph-lane-label');
-    lane.style.left = `${PADDING}px`;
-    lane.style.top = `${layout.animationTop - 28}px`;
-    nodeLayer.append(lane);
-  }
-
   const allItems = [...state.graph.nodes, ...state.graph.timeline];
   for (const item of allItems) {
     const position = layout.positions.get(item.id);
     if (!position) continue;
     nodeLayer.append(addCard(state, item, position, state.selected, select));
   }
-  addDataEdges(state, layout.positions);
-  addAnimationEdges(state, layout.positions);
+  addEdges(state, layout.positions);
+
   for (const id of selectedEdgeEndpoints()) {
     nodeLayer.querySelector(`[data-node-id="${CSS.escape(id)}"]`)?.classList.add('is-related');
   }

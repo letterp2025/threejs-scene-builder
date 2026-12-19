@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from './graph.js';
 import { check } from './catalog.js';
 
-function browserPath() {
+export function browserPath() {
   if (process.env.THREEJS_BROWSER) return process.env.THREEJS_BROWSER;
   const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
   return [...roots.flatMap(root => [join(root, 'Microsoft/Edge/Application/msedge.exe'),

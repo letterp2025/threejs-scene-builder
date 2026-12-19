@@ -28,8 +28,22 @@ async function makeLayer(op, settings) {
   }
 }
 
-// A page belongs to one graph. Reuse its textures and meshes throughout the sequence.
-export async function render(plan) {
+export const canvas = renderer.domElement;
+
+// Reuse GPU resources across frames, but never across graph revisions.
+export function resetLayers() {
+  for (const obj of layers.values()) {
+    if (obj.isTexture) obj.dispose();
+    else {
+      obj.geometry.dispose();
+      obj.material.uniforms?.uNoiseTexture?.value.dispose();
+      obj.material.dispose();
+    }
+  }
+  layers.clear();
+}
+
+export async function draw(plan) {
   const { width, height } = plan.settings;
   if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
     renderer.setSize(width, height, false);
@@ -66,6 +80,10 @@ export async function render(plan) {
     scene.add(obj);
   }
   renderer.render(scene, camera);
+}
+
+export async function render(plan) {
+  await draw(plan);
   const png = renderer.domElement.toDataURL('image/png');
   if (!png.startsWith('data:image/png;')) throw new Error('PNG capture failed');
   return png.split(',')[1];
