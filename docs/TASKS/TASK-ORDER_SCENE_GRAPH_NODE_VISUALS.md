@@ -17,6 +17,7 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 - `gui/src/style.css` gives cards a dark panel background and a colored top edge by entry kind. Selected cards receive an outline.
 - Graph links are listed as text on destination cards. They are not drawn as paths between cards.
 - Animation timing is shown in the separate timeline pane. The selected card drives the existing inspector.
+- The graph has no pointer-wheel zoom or graph-only expanded view.
 
 ## Design direction
 
@@ -28,6 +29,9 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 - Show port names where they help identify a connection. Keep secondary detail available on hover, focus, or selection when always-visible labels would clutter the canvas.
 - Show an animation's target relationship clearly while retaining the timeline as its timing editor. If animation links use a different line treatment, make the distinction legible and consistent.
 - Keep the output node unmistakable and preserve the current selection and inspector workflow.
+- Add a visible control in the Scene graph header that expands the graph canvas across the editor content area. Keep the application header available, and provide a clear way back to the normal layout.
+- Let the mouse wheel zoom the graph while the pointer is over its canvas. Zoom toward the pointer location so the content under the cursor stays anchored. Include an accessible zoom reset or fit control.
+- Preserve graph selection and viewport state when entering or leaving graph-only focus mode. Keep zoom and focus interactions scoped to the graph canvas.
 - Use a stable client-side layout derived from graph structure for the initial pass. Do not add layout coordinates to scene graph JSON as part of this visual task. Treat manual positioning or persisted layouts as a separate decision.
 - Keep the graph canvas and node/connection rendering in dedicated GUI component files. `app.js` remains responsible for application state and coordination.
 
@@ -50,6 +54,9 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 ## Requirements
 
 - Fit compact rectangular cards and visible relationships into the existing graph pane without obscuring the preview, inspector, or timeline.
+- In graph-only focus mode, allow the graph canvas to use the available editor content area while keeping application-level controls accessible.
+- Wheel zoom works only while the pointer is over the graph canvas, follows the pointer location, and has a usable reset or fit action.
+- The graph-only view can be entered from the Scene graph header and exited with its restore control or Escape. Returning restores the normal panel arrangement and graph selection.
 - Map every rendered connection to its actual source and destination ports. Respect direction and keep paths attached when the graph layout changes.
 - Make links understandable in graphs containing several elements, processing nodes, and animations.
 - Preserve click selection, inspector editing, output selection indicators, and animation timeline selection.
@@ -69,8 +76,9 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 1. **Visual specification:** define card hierarchy, kind markers, output and selection states, connection appearance, and animation-target treatment. Review a small graph and a graph with several connected entries.
 2. **Graph canvas and card layout:** replace the linear card strip with a stable graph layout and compact rectangular cards. Keep graph and timeline data separate in the UI.
 3. **Connection rendering:** draw data links behind cards, anchor them to the correct ports, and support hover, focus, and selection feedback. Show animation targets clearly without implying they are ordinary data ports.
-4. **Responsive and accessible refinement:** check long labels, dense layouts, keyboard navigation, focus visibility, contrast, and small window sizes.
-5. **Review and documentation:** compare the finished graph view with the accepted design direction, verify existing editor workflows, and update the GUI guide with the graph navigation and visual conventions.
+4. **Graph navigation and focus mode:** add pointer-centered wheel zoom, a fit/reset action, and a graph-only expanded view with a clear restore path.
+5. **Responsive and accessible refinement:** check long labels, dense layouts, keyboard navigation, focus visibility, contrast, and small window sizes.
+6. **Review and documentation:** compare the finished graph view with the accepted design direction, verify existing editor workflows, and update the GUI guide with the graph navigation and visual conventions.
 
 ## Acceptance checks
 
@@ -79,6 +87,8 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 - The selected node and output node have clear visual states, and selecting a node continues to populate the existing inspector.
 - Every `graph.links` connection is drawn from the actual source port to the actual destination port with its direction apparent.
 - Hovering, focusing, or selecting a connection helps trace it without obscuring other graph content.
+- Mouse-wheel zoom works when the pointer is over the graph and keeps its point of focus stable.
+- The Scene graph header has a control to expand only the graph view. Escape or the restore control returns to the prior editor layout.
 - Animation cards identify their target while timeline selection and timing controls continue to work.
 - The preview and inspector remain usable alongside the graph canvas.
 - The task adds no changes to scene graph JSON, CLI semantics, library definitions, or rendered pixels.
@@ -90,6 +100,7 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 - Should animation-to-target relationships use dashed paths or a compact target badge plus a separate line? Choose a treatment that cannot be mistaken for a typed data link.
 - If users later need to manually rearrange cards, should positions live in a separate GUI layout file or in optional graph metadata? Keep this outside the current scope.
 - What graph layout gives the clearest result for fan-in, fan-out, and animation targets? Evaluate a few representative graphs before settling the layout.
+- Which zoom limits feel useful for the supported graph sizes? Set and document them during implementation.
 
 ## Related documents
 

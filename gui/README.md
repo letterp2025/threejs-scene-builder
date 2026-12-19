@@ -11,4 +11,4 @@ Run `npm run app` from the checkout, or pass a graph with `npm run app -- output
 
 The client invokes structured CLI commands through Tauri. A snapshot may take several seconds. During rendering the previous image can remain visible. Export becomes available when the latest requested frame arrives. The timeline supports frame inspection and clip editing. Use the CLI for a full frame sequence.
 
-The graph view's planned card and connection redesign is tracked in the [scene graph node visuals task order](../docs/TASKS/TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md).
+Planned graph card, connection, zoom, and focus behavior is tracked in the [scene graph node visuals task order](../docs/TASKS/TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md). Preview-only zoom and focus behavior is tracked separately in the [preview zoom and focus task order](../docs/TASKS/TASK-ORDER_PREVIEW_ZOOM_FULLSCREEN.md).
