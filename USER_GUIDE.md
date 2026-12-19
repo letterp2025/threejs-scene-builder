@@ -80,6 +80,26 @@ To save a still, pause at the desired frame and choose **File > Export PNG**. Th
 
 See [Desktop Editor](gui/README.md) for workspace controls and playback behavior.
 
+## Explore the visual library
+
+Search for **Soft Light** in Library or use `node cli/main.js search "Soft Light"`. Both search IDs, descriptions, input names, property names, labels and dropdown options.
+
+Open a sample with one of these commands. Edits save to the graph you open. Copy a sample folder first if you want to keep the original for comparison.
+
+```powershell
+npm run app -- sample-project/orange-grain/scene.graph.json
+npm run app -- sample-project/film-wear/scene.graph.json
+npm run app -- sample-project/orbit/scene.graph.json
+npm run app -- sample-project/crystal/scene.graph.json
+```
+
+- In **Orange Grain**, select **merge**. Change **Blend mode**, adjust opacity and open **Advanced** to switch the blend space. This still represents the peak of the original Soft Light pulse.
+- In **Film Wear**, select **dust** to change the scratch count or dust opacity. Choose **Unpack into nodes** to replace this instance with its five editable nodes. Save property edits before unpacking. The output keeps the instance ID and the flicker clip follows the grain. Unpacking saves immediately and has no automatic regroup action.
+- In **Orbit**, press Play and inspect **ring**. Change geometry, or follow the connections to edit the lens, light and textured material. The stars use the project time and a seed.
+- In **Crystal**, select **crystal** to point the model at a different OBJ inside the graph folder. The importer takes static faces. Connect a material in Inspector to choose its finish.
+
+Core fields appear first. Expand **Advanced** and **Expert** where available. Hover over a label for help and units. Input selectors appear when there is a compatible source. Expand **Number inputs** to connect numeric controls. See the [property reference](docs/NODE_CAPABILITIES.md) for supported controls and limits.
+
 ## How rendering uses the graph
 
 1. The CLI or editor reads the project graph.

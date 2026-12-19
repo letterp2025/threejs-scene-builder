@@ -1,6 +1,7 @@
 import * as THREE from './three.js';
+import { blendShader } from './blend.js';
 
-function plate(uniforms, fragmentShader) {
+export function plate(uniforms, fragmentShader) {
   const material = new THREE.ShaderMaterial({
     uniforms, fragmentShader,
     vertexShader: /* glsl */ `
@@ -21,11 +22,14 @@ function plate(uniforms, fragmentShader) {
 // Coordinates are in output pixels so aspect ratio and preview zoom never stretch the field.
 export function noiseMask(p) {
   return plate({
-    uScale: { value: p.scale }, uCoverage: { value: p.coverage },
+    uScale: { value: new THREE.Vector2(p.scale * p.stretch, p.scale) }, uCoverage: { value: p.coverage },
+    uOctaves: { value: p.octaves },
     uSoftness: { value: p.softness }, uDetail: { value: p.detail },
     uOffset: { value: new THREE.Vector2(p.offsetX, p.offsetY) }, uSeed: { value: p.seed }
   }, /* glsl */ `
-    uniform float uScale, uCoverage, uSoftness, uDetail;
+    uniform float uCoverage, uSoftness, uDetail;
+    uniform vec2 uScale;
+    uniform int uOctaves;
     uniform vec2 uOffset;
     uniform highp uint uSeed;
 
@@ -49,7 +53,7 @@ export function noiseMask(p) {
       vec2 pos = (gl_FragCoord.xy - uOffset) / uScale;
       float sum = 0.0, total = 0.0, weight = 1.0;
       // Rotate successive octaves to avoid aligned edges.
-      for (int i = 0; i < 7; i++) {
+      for (int i = 0; i < uOctaves; i++) {
         sum += noiseAt(pos) * weight;
         total += weight;
         pos = mat2(1.6, 1.2, -1.2, 1.6) * pos + vec2(13.3, 7.4);
@@ -76,12 +80,13 @@ export function composite(op) {
     uniform bool hasBackground, hasForeground, hasMask;
     uniform vec3 uColor;
     uniform float uOpacity;
+    ${blendShader(op.props.blendMode, op.props.blendSpace)}
 
     void main() {
       vec3 bg = hasBackground ? texture2D(uBackground, vUv).rgb : uColor;
       vec3 fg = hasForeground ? texture2D(uForeground, vUv).rgb : bg;
       float mask = hasMask ? dot(texture2D(uMask, vUv).rgb, vec3(0.2126, 0.7152, 0.0722)) : 1.0;
-      gl_FragColor = vec4(mix(bg, fg, mask * uOpacity), 1.0);
+      gl_FragColor = vec4(hasForeground ? blend(bg, fg, mask * uOpacity) : bg, 1.0);
       #include <colorspace_fragment>
     }
   `);

@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "orange",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#fe5504",
+        "style": "solid",
+        "endColor": "#301532",
+        "angle": 0
+      }
+    },
+    {
+      "id": "grain",
+      "ref": "NODE-texture-grain",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#333333",
+        "grainColor": "#ffffff",
+        "sampleSize": 2,
+        "threshold": 0.44,
+        "opacity": 1,
+        "seed": 1831565813,
+        "offsetX": 0,
+        "offsetY": 0,
+        "softness": 1
+      }
+    },
+    {
+      "id": "soften",
+      "ref": "NODE-blur",
+      "version": "1.0.0",
+      "props": {
+        "radius": 2.45
+      }
+    },
+    {
+      "id": "ramp",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#000000",
+        "style": "gradient",
+        "endColor": "#ffffff",
+        "angle": 0
+      }
+    },
+    {
+      "id": "fade",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "screen",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "merge",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 0.22,
+        "blendMode": "soft-light",
+        "blendSpace": "srgb"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "grain.layer",
+      "to": "soften.source"
+    },
+    {
+      "from": "soften.layer",
+      "to": "fade.background"
+    },
+    {
+      "from": "ramp.layer",
+      "to": "fade.foreground"
+    },
+    {
+      "from": "orange.layer",
+      "to": "merge.background"
+    },
+    {
+      "from": "fade.layer",
+      "to": "merge.foreground"
+    }
+  ],
+  "timeline": [],
+  "output": "merge.layer"
+}

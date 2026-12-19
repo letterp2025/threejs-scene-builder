@@ -1,0 +1,49 @@
+{
+  "id": "NODE-material-standard",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Standard material with optional texture layer",
+  "example": "add item NODE-material-standard",
+  "limits": "Uses mesh UVs. No environment map.",
+  "implementation": "material",
+  "inputs": {
+    "texture": {
+      "type": "layer",
+      "required": false,
+      "fallback": "No map"
+    }
+  },
+  "outputs": {
+    "material": "material"
+  },
+  "properties": {
+    "color": {
+      "label": "Tint",
+      "type": "color",
+      "default": "#ffffff",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "roughness": {
+      "label": "Roughness",
+      "type": "number",
+      "default": 0.6,
+      "unit": "ratio",
+      "help": "Higher values spread reflections",
+      "group": "Core",
+      "min": 0,
+      "max": 1
+    },
+    "metalness": {
+      "label": "Metalness",
+      "type": "number",
+      "default": 0,
+      "unit": "ratio",
+      "help": "Metallic response",
+      "group": "Advanced",
+      "min": 0,
+      "max": 1
+    }
+  }
+}

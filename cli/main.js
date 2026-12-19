@@ -3,24 +3,25 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { check, defaults, definition, search, settings } from './catalog.js';
-import { build, create } from './graph.js';
+import { build, create, upgrade, unpack, runtime } from './graph.js';
 
 const commands = {
   list: '', search: 'TERM', inspect: 'DEFINITION',
   new: 'FILE [width=1920 height=1080 fps=30 frames=120]', read: 'FILE',
   add: 'FILE ID DEFINITION [key=value ...]', animate: 'FILE ID ANIMATION TARGET [key=value ...]',
-  set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID',
+  set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID', unpack: 'FILE ID',
   connect: 'FILE FROM.port TO.port', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
   validate: 'FILE', build: 'FILE [FRAME]', preview: 'FILE [FRAME] [OUTPUT.png]',
   render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]', playback: 'FILE'
 };
 
-function assign(props, schema, pairs) {
+function assign(props, schema, pairs, id = 'settings') {
   for (const pair of pairs) {
     const index = pair.indexOf('=');
     const key = pair.slice(0, index);
     const value = pair.slice(index + 1);
-    check(index > 0 && value.trim() && Object.hasOwn(schema, key), 'Expected a known key=value, got ' + pair);
+    check(index > 0 && value.trim(), id + ' expected key=value, got ' + pair);
+    check(Object.hasOwn(schema, key), id + '.' + key + ' is unknown');
     props[key] = ['number','integer'].includes(schema[key].type) ? Number(value) : value;
   }
 }
@@ -41,7 +42,7 @@ function edit(graph, cmd, args) {
       check(clip === (d.kind === 'animation'), 'Use animate for animations and add for nodes or elements');
       const props = defaults(d.properties);
       if (clip) props.duration = graph.settings.frames;
-      assign(props, d.properties, args.slice(clip ? 3 : 2));
+      assign(props, d.properties, args.slice(clip ? 3 : 2), id);
       if (clip && !args.slice(3).some(pair => pair.startsWith('duration='))) {
         props.duration = graph.settings.frames - props.start;
       }
@@ -55,7 +56,10 @@ function edit(graph, cmd, args) {
     }
     case 'set':
       check(item, 'Unknown instance ' + id);
-      assign(item.props, definition(item.ref).properties, args.slice(1));
+      assign(item.props, definition(item.ref).properties, args.slice(1), id);
+      break;
+    case 'unpack':
+      unpack(graph, id);
       break;
     case 'remove':
       check(item, 'Unknown instance ' + id);
@@ -100,11 +104,11 @@ async function run(cmd, ...params) {
     params.length <= (usage ? usage.split(' ').length : 0)), 'Usage: ' + cmd + ' ' + usage);
   const [path, ...args] = params;
   if (cmd === 'inspect') return { entry: definition(path) };
-  if (cmd === 'list' || cmd === 'search') return { entries: search(path) };
+  if (cmd === 'list' || cmd === 'search') return { runtime, entries: search(path) };
   check(/\.json$/i.test(path), 'Expected a .json graph file');
   const file = resolve(path);
   const dir = dirname(file);
-  const graph = cmd === 'new' ? create() : JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  const graph = cmd === 'new' ? create() : upgrade(JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')));
   const result = { file, graph };
   if (cmd === 'playback') {
     const { playbackPlan } = await import('./playback.js');

@@ -1,0 +1,110 @@
+{
+  "id": "NODE-mesh-primitive",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Box, sphere, cylinder or torus with studio controls",
+  "example": "add item NODE-mesh-primitive",
+  "limits": "Independent 3D pass over a flat background.",
+  "implementation": "primitive",
+  "inputs": {
+    "background": {
+      "type": "layer",
+      "required": false,
+      "fallback": "Black"
+    },
+    "camera": {
+      "type": "camera",
+      "required": false,
+      "fallback": "Studio camera"
+    },
+    "light": {
+      "type": "light",
+      "required": false,
+      "fallback": "Studio lights"
+    },
+    "material": {
+      "type": "material",
+      "required": false,
+      "fallback": "Orange matte"
+    }
+  },
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "geometry": {
+      "label": "Geometry",
+      "type": "enum",
+      "default": "torus",
+      "unit": "choice",
+      "help": "Mesh shape",
+      "group": "Core",
+      "choices": [
+        "torus",
+        "sphere",
+        "box",
+        "cylinder"
+      ]
+    },
+    "scale": {
+      "label": "Scale",
+      "type": "number",
+      "default": 1,
+      "unit": "ratio",
+      "help": "Uniform magnification",
+      "group": "Core",
+      "min": 0.001,
+      "max": 100
+    },
+    "rotation": {
+      "label": "Yaw",
+      "type": "number",
+      "default": 30,
+      "unit": "degrees",
+      "help": "Rotation about Y",
+      "group": "Core",
+      "min": -36000,
+      "max": 36000
+    },
+    "pitch": {
+      "label": "Pitch",
+      "type": "number",
+      "default": 15,
+      "unit": "degrees",
+      "help": "Rotation about X",
+      "group": "Advanced",
+      "min": -360,
+      "max": 360
+    },
+    "x": {
+      "label": "X",
+      "type": "number",
+      "default": 0,
+      "unit": "units",
+      "help": "Position on the x axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    },
+    "y": {
+      "label": "Y",
+      "type": "number",
+      "default": 0,
+      "unit": "units",
+      "help": "Position on the y axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    },
+    "z": {
+      "label": "Z",
+      "type": "number",
+      "default": 0,
+      "unit": "units",
+      "help": "Position on the z axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    }
+  }
+}

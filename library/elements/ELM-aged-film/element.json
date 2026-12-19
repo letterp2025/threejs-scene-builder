@@ -1,0 +1,86 @@
+{
+  "id": "ELM-aged-film",
+  "kind": "element",
+  "version": "1.0.0",
+  "description": "Patchy dust and fine film scratches on black",
+  "example": "add wear ELM-aged-film",
+  "limits": "Screen over an image. Grain sample size must divide both dimensions.",
+  "nodes": [
+    {
+      "id": "grain",
+      "ref": "NODE-texture-grain",
+      "version": "1.1.0",
+      "props": {
+        "opacity": 0.08,
+        "threshold": 0.83,
+        "sampleSize": 1
+      }
+    },
+    {
+      "id": "patches",
+      "ref": "NODE-mask-noise",
+      "version": "1.1.0",
+      "props": {
+        "stretch": 1.4
+      }
+    },
+    {
+      "id": "dust",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {}
+    },
+    {
+      "id": "scratches",
+      "ref": "NODE-film-scratches",
+      "version": "1.0.0",
+      "props": {
+        "count": 10
+      }
+    },
+    {
+      "id": "finish",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "blendMode": "screen"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "grain.layer",
+      "to": "dust.foreground"
+    },
+    {
+      "from": "patches.layer",
+      "to": "dust.mask"
+    },
+    {
+      "from": "dust.layer",
+      "to": "finish.background"
+    },
+    {
+      "from": "scratches.layer",
+      "to": "finish.foreground"
+    }
+  ],
+  "output": "finish.layer",
+  "labels": {
+    "opacity": "Dust opacity",
+    "count": "Scratches",
+    "width": "Scratch width",
+    "scratchStrength": "Scratch mix",
+    "seed": "Scratch seed"
+  },
+  "expose": {
+    "opacity": "grain.opacity",
+    "offsetX": "grain.offsetX",
+    "offsetY": "grain.offsetY",
+    "coverage": "patches.coverage",
+    "count": "scratches.count",
+    "width": "scratches.width",
+    "scratchStrength": "finish.opacity",
+    "seed": "scratches.seed"
+  }
+}

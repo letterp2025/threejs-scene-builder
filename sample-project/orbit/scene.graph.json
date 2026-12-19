@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "sky",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#05091b",
+        "style": "gradient",
+        "endColor": "#293852",
+        "angle": 65
+      }
+    },
+    {
+      "id": "stars",
+      "ref": "NODE-particles-flakes",
+      "version": "1.0.0",
+      "props": {
+        "count": 480,
+        "radius": 1.65,
+        "color": "#c0e7ff",
+        "speed": 13,
+        "wind": 8,
+        "opacity": 0.8,
+        "seed": 42
+      }
+    },
+    {
+      "id": "space",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "screen",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "stripes",
+      "ref": "NODE-pattern",
+      "version": "1.0.0",
+      "props": {
+        "style": "stripes",
+        "color": "#ffc076",
+        "backgroundColor": "#cc5229",
+        "spacing": 48,
+        "angle": 0
+      }
+    },
+    {
+      "id": "finish",
+      "ref": "NODE-material-standard",
+      "version": "1.0.0",
+      "props": {
+        "color": "#ffffff",
+        "roughness": 0.3,
+        "metalness": 0.2
+      }
+    },
+    {
+      "id": "sun",
+      "ref": "NODE-light-directional",
+      "version": "1.0.0",
+      "props": {
+        "color": "#fff4eb",
+        "intensity": 4,
+        "fill": 1.25,
+        "x": 3,
+        "y": 5,
+        "z": 4
+      }
+    },
+    {
+      "id": "lens",
+      "ref": "NODE-camera-perspective",
+      "version": "1.0.0",
+      "props": {
+        "fov": 38,
+        "x": 0,
+        "y": 1.45,
+        "z": 5
+      }
+    },
+    {
+      "id": "ring",
+      "ref": "NODE-mesh-primitive",
+      "version": "1.0.0",
+      "props": {
+        "geometry": "torus",
+        "scale": 1,
+        "rotation": 18,
+        "pitch": 18,
+        "x": 0,
+        "y": 0.36,
+        "z": 0
+      }
+    },
+    {
+      "id": "halo",
+      "ref": "NODE-glow",
+      "version": "1.0.0",
+      "props": {
+        "radius": 14,
+        "intensity": 0.55,
+        "threshold": 0.35
+      }
+    },
+    {
+      "id": "title",
+      "ref": "NODE-text",
+      "version": "1.0.0",
+      "props": {
+        "text": "O  R  B  I  T",
+        "size": 60,
+        "color": "#ffdec7",
+        "font": "sans-serif",
+        "weight": "bold",
+        "x": 0,
+        "y": -365
+      }
+    },
+    {
+      "id": "poster",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "screen",
+        "blendSpace": "linear"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "sky.layer",
+      "to": "space.background"
+    },
+    {
+      "from": "stars.layer",
+      "to": "space.foreground"
+    },
+    {
+      "from": "stripes.layer",
+      "to": "finish.texture"
+    },
+    {
+      "from": "finish.material",
+      "to": "ring.material"
+    },
+    {
+      "from": "lens.camera",
+      "to": "ring.camera"
+    },
+    {
+      "from": "sun.light",
+      "to": "ring.light"
+    },
+    {
+      "from": "space.layer",
+      "to": "ring.background"
+    },
+    {
+      "from": "ring.layer",
+      "to": "halo.source"
+    },
+    {
+      "from": "halo.layer",
+      "to": "poster.background"
+    },
+    {
+      "from": "title.layer",
+      "to": "poster.foreground"
+    }
+  ],
+  "timeline": [
+    {
+      "id": "turn",
+      "ref": "ANM-rotate",
+      "version": "1.0.0",
+      "target": "ring",
+      "props": {
+        "start": 0,
+        "duration": 120,
+        "degrees": 360
+      }
+    }
+  ],
+  "output": "poster.layer"
+}

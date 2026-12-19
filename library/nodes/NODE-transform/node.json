@@ -1,0 +1,73 @@
+{
+  "id": "NODE-transform",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Move, rotate and scale a layer",
+  "example": "add item NODE-transform",
+  "limits": "Opaque full frame layer.",
+  "implementation": "transform",
+  "inputs": {
+    "source": {
+      "type": "layer",
+      "required": false,
+      "fallback": "Black"
+    }
+  },
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "x": {
+      "label": "Center X",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "help": "Right of frame center",
+      "group": "Core",
+      "min": -16384,
+      "max": 16384
+    },
+    "y": {
+      "label": "Center Y",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "help": "Above frame center",
+      "group": "Core",
+      "min": -16384,
+      "max": 16384
+    },
+    "scale": {
+      "label": "Scale",
+      "type": "number",
+      "default": 1,
+      "unit": "ratio",
+      "help": "Uniform magnification",
+      "group": "Core",
+      "min": 0.001,
+      "max": 100
+    },
+    "angle": {
+      "label": "Angle",
+      "type": "number",
+      "default": 0,
+      "unit": "degrees",
+      "help": "Counterclockwise turn",
+      "group": "Advanced",
+      "min": -360,
+      "max": 360
+    },
+    "edges": {
+      "label": "Edges",
+      "type": "enum",
+      "default": "black",
+      "unit": "choice",
+      "help": "Fill outside the input or tile it",
+      "group": "Advanced",
+      "choices": [
+        "black",
+        "wrap"
+      ]
+    }
+  }
+}

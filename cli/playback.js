@@ -8,6 +8,11 @@ export function playbackPlan(graph, dir) {
   const plan = build({ ...graph, timeline: [] }, dir, 0);
   for (const op of plan.operations) {
     if (!op.asset) continue;
+    if (op.implementation === 'obj') {
+      op.modelText = readFileSync(op.asset, 'utf8');
+      delete op.asset;
+      continue;
+    }
     const type = /\.png$/i.test(op.asset) ? 'png' : 'jpeg';
     op.asset = 'data:image/' + type + ';base64,' + readFileSync(op.asset, 'base64');
   }

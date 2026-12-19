@@ -1,0 +1,73 @@
+{
+  "id": "NODE-light-directional",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Directional key light with ambient fill",
+  "example": "add item NODE-light-directional",
+  "limits": "Points toward the origin.",
+  "implementation": "light",
+  "inputs": {},
+  "outputs": {
+    "light": "light"
+  },
+  "properties": {
+    "color": {
+      "label": "Key",
+      "type": "color",
+      "default": "#fff4eb",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "intensity": {
+      "label": "Intensity",
+      "type": "number",
+      "default": 3,
+      "unit": "ratio",
+      "help": "Direct light strength",
+      "group": "Core",
+      "min": 0,
+      "max": 100
+    },
+    "fill": {
+      "label": "Fill",
+      "type": "number",
+      "default": 1.25,
+      "unit": "ratio",
+      "help": "Hemisphere intensity",
+      "group": "Core",
+      "min": 0,
+      "max": 20
+    },
+    "x": {
+      "label": "X",
+      "type": "number",
+      "default": 3,
+      "unit": "units",
+      "help": "Position on the x axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    },
+    "y": {
+      "label": "Y",
+      "type": "number",
+      "default": 5,
+      "unit": "units",
+      "help": "Position on the y axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    },
+    "z": {
+      "label": "Z",
+      "type": "number",
+      "default": 4,
+      "unit": "units",
+      "help": "Position on the z axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    }
+  }
+}

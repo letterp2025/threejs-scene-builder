@@ -1,0 +1,63 @@
+{
+  "id": "NODE-pattern",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Repeating stripes or checkerboard",
+  "example": "add item NODE-pattern",
+  "limits": "Opaque full frame layer.",
+  "implementation": "pattern",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "style": {
+      "label": "Pattern",
+      "type": "enum",
+      "default": "stripes",
+      "unit": "choice",
+      "help": "Alternating bands or squares",
+      "group": "Core",
+      "choices": [
+        "stripes",
+        "checker"
+      ]
+    },
+    "color": {
+      "label": "Ink",
+      "type": "color",
+      "default": "#ffffff",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "backgroundColor": {
+      "label": "Background",
+      "type": "color",
+      "default": "#000000",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "spacing": {
+      "label": "Band width",
+      "type": "number",
+      "default": 48,
+      "unit": "px",
+      "help": "Size of each stripe or square",
+      "group": "Core",
+      "min": 1,
+      "max": 8192
+    },
+    "angle": {
+      "label": "Angle",
+      "type": "number",
+      "default": 0,
+      "unit": "degrees",
+      "help": "Counterclockwise turn",
+      "group": "Advanced",
+      "min": -360,
+      "max": 360
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "sky",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#170f35",
+        "style": "gradient",
+        "endColor": "#384c82",
+        "angle": 90
+      }
+    },
+    {
+      "id": "gem",
+      "ref": "NODE-material-standard",
+      "version": "1.0.0",
+      "props": {
+        "color": "#6df1fa",
+        "roughness": 0.22,
+        "metalness": 0.33
+      }
+    },
+    {
+      "id": "crystal",
+      "ref": "NODE-mesh-obj",
+      "version": "1.0.0",
+      "props": {
+        "file": "crystal.obj",
+        "scale": 1.35,
+        "rotation": 30,
+        "pitch": -12,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "sky.layer",
+      "to": "crystal.background"
+    },
+    {
+      "from": "gem.material",
+      "to": "crystal.material"
+    }
+  ],
+  "timeline": [
+    {
+      "id": "turn",
+      "ref": "ANM-rotate",
+      "version": "1.0.0",
+      "target": "crystal",
+      "props": {
+        "start": 0,
+        "duration": 120,
+        "degrees": 120
+      }
+    }
+  ],
+  "output": "crystal.layer"
+}

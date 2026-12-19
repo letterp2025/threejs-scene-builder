@@ -20,6 +20,8 @@ export function inspector(state, change) {
   for (const [key,s] of Object.entries(def.properties)) {
     if (!node.target && s.type === 'number') ports.push([key,s.type]);
   }
+  const controls = el('details');
+  controls.append(el('summary', 'Number inputs'));
   for (const [key,type] of ports) {
     const to = node.id + '.' + key;
     const edge = g.links.find(l => l.to === to);
@@ -36,7 +38,17 @@ export function inspector(state, change) {
     picker.onchange = () => change(edge ? ['disconnect',to] : ['connect',picker.value,to], node.id);
     const row = el('label', key + ' input');
     row.append(picker);
-    pane.append(row);
+    if (type === 'number') {
+      controls.append(row);
+      if (edge) controls.open = true;
+    } else pane.append(row);
+  }
+  if (controls.childElementCount > 1) pane.append(controls);
+  if (def.kind === 'element') {
+    pane.append(button('Unpack into nodes', () => {
+      if (window.confirm('Replace ' + node.id + ' with its editable nodes in this scene? This saves the graph.'))
+        change(['unpack', node.id], node.id);
+    }));
   }
   pane.append(button('Remove ' + node.id, () => {
     if (window.confirm('Remove ' + node.id + ' and its links and attached clips?')) change(['remove',node.id], null);

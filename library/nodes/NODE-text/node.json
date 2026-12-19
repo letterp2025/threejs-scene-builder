@@ -1,0 +1,87 @@
+{
+  "id": "NODE-text",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Single line title on black",
+  "example": "add item NODE-text",
+  "limits": "Font metrics depend on the host. Use Screen for a black plate.",
+  "implementation": "text",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "text": {
+      "label": "Text",
+      "type": "string",
+      "default": "PRESENT",
+      "unit": "characters",
+      "help": "One line of up to 256 characters",
+      "group": "Core",
+      "maxLength": 256
+    },
+    "size": {
+      "label": "Font size",
+      "type": "number",
+      "default": 128,
+      "unit": "px",
+      "help": "Font height in CSS pixels",
+      "group": "Core",
+      "min": 1,
+      "max": 4096
+    },
+    "color": {
+      "label": "Ink",
+      "type": "color",
+      "default": "#ffffff",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "font": {
+      "label": "Family",
+      "type": "enum",
+      "default": "sans-serif",
+      "unit": "choice",
+      "help": "Uses local browser fonts",
+      "group": "Core",
+      "choices": [
+        "sans-serif",
+        "serif",
+        "monospace"
+      ]
+    },
+    "weight": {
+      "label": "Weight",
+      "type": "enum",
+      "default": "bold",
+      "unit": "choice",
+      "help": "Font weight",
+      "group": "Advanced",
+      "choices": [
+        "bold",
+        "normal"
+      ]
+    },
+    "x": {
+      "label": "Center X",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "help": "Right of frame center",
+      "group": "Core",
+      "min": -16384,
+      "max": 16384
+    },
+    "y": {
+      "label": "Center Y",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "help": "Above frame center",
+      "group": "Core",
+      "min": -16384,
+      "max": 16384
+    }
+  }
+}

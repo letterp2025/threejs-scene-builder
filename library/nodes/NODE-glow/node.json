@@ -1,0 +1,51 @@
+{
+  "id": "NODE-glow",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Soft glow around bright regions",
+  "example": "add item NODE-glow",
+  "limits": "Opaque full frame layer.",
+  "implementation": "glow",
+  "inputs": {
+    "source": {
+      "type": "layer",
+      "required": false,
+      "fallback": "Black"
+    }
+  },
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "radius": {
+      "label": "Radius",
+      "type": "number",
+      "default": 6,
+      "unit": "px",
+      "help": "Gaussian filter radius",
+      "group": "Core",
+      "min": 0,
+      "max": 16
+    },
+    "intensity": {
+      "label": "Intensity",
+      "type": "number",
+      "default": 1,
+      "unit": "ratio",
+      "help": "Added light",
+      "group": "Core",
+      "min": 0,
+      "max": 10
+    },
+    "threshold": {
+      "label": "Threshold",
+      "type": "number",
+      "default": 0.35,
+      "unit": "linear",
+      "help": "Only brighter pixels bloom",
+      "group": "Advanced",
+      "min": 0,
+      "max": 1
+    }
+  }
+}

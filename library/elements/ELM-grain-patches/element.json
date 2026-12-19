@@ -9,7 +9,7 @@
     {
       "id": "grain",
       "ref": "NODE-texture-grain",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "props": {
         "sampleSize": 2,
         "threshold": 0.79,
@@ -19,13 +19,13 @@
     {
       "id": "patches",
       "ref": "NODE-mask-noise",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "props": {}
     },
     {
       "id": "blend",
       "ref": "NODE-composite",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "props": {}
     }
   ],

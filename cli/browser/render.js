@@ -1,6 +1,9 @@
 import * as THREE from './three.js';
 import { createNoiseGrainPlane } from './grain.js';
 import { composite, noiseMask } from './composite.js';
+import { graphic, gaussian } from './filters.js';
+import { overlay } from './overlays.js';
+import { meshLayer } from './mesh.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
@@ -13,9 +16,17 @@ const loader = new THREE.TextureLoader();
 const layers = new Map();
 const targets = new Map();
 
-async function makeLayer(op, settings) {
+async function makeLayer(op, settings, ops) {
   const p = op.props;
   switch (op.implementation) {
+    case 'primitive': case 'obj':
+      return meshLayer(op, ops, settings);
+    case 'text': case 'scratches': case 'flakes':
+      return overlay(op, settings);
+    case 'shape': case 'pattern': case 'background': case 'transform': case 'adjust':
+      return graphic(op, settings);
+    case 'blur': case 'glow':
+      return gaussian(op);
     case 'noiseMask':
       return noiseMask(p);
     case 'composite':
@@ -39,7 +50,7 @@ export const canvas = renderer.domElement;
 // Reuse GPU resources across frames, but never across graph revisions.
 export function resetLayers() {
   for (const obj of layers.values()) {
-    if (obj.isTexture) obj.dispose();
+    if (obj.dispose) obj.dispose();
     else {
       obj.geometry.dispose();
       obj.material.uniforms?.uNoiseTexture?.value.dispose();
@@ -68,8 +79,8 @@ export async function draw(plan) {
     const id = pending.pop();
     if (!id || layers.has(id)) continue;
     const op = ops.get(id);
-    layers.set(id, await makeLayer(op, plan.settings));
-    pending.push(op.background, op.foreground, op.mask);
+    layers.set(id, await makeLayer(op, plan.settings, ops));
+    pending.push(op.background, op.foreground, op.mask, op.source, ops.get(op.material)?.texture);
   }
 
   const rendered = new Set();
@@ -80,7 +91,7 @@ export async function draw(plan) {
     if (target && (rendered.has(id) || ops.get(id).implementation === 'noiseMask')) return target.texture;
     if (!target) {
       target = new THREE.WebGLRenderTarget(width, height, {
-        colorSpace: THREE.SRGBColorSpace, depthBuffer: ops.get(id).implementation === 'box'
+        colorSpace: THREE.SRGBColorSpace, depthBuffer: ['box','primitive','obj'].includes(ops.get(id).implementation)
       });
       targets.set(id, target);
     }
@@ -108,8 +119,20 @@ export async function draw(plan) {
       scene.add(obj);
       op = ops.get(op.background);
     }
-    const obj = layers.get(op?.id);
+    let obj = layers.get(op?.id);
     const p = op?.props;
+    // A legacy box chain shares a depth pass. New mesh nodes own their own camera.
+    if (obj?.scene) {
+      if (op.id !== id) {
+        scene.background = texture(op.id);
+        obj = null;
+      } else {
+        obj.update(p, texture);
+        renderer.setRenderTarget(destination);
+        renderer.render(obj.scene, obj.view);
+        return;
+      }
+    }
     if (op?.implementation === 'grain') {
       const u = obj.material.uniforms;
       u.uOpacity.value = p.opacity;
@@ -121,7 +144,24 @@ export async function draw(plan) {
       u.uForeground.value = texture(op.foreground);
       u.uMask.value = texture(op.mask);
       u.uOpacity.value = p.opacity;
+    } else if (obj?.material?.uniforms?.source) {
+      const u = obj.material.uniforms;
+      u.source.value = texture(op.source);
+      if (u.horizontal) {
+        const key = op.id + ':horizontal';
+        if (!targets.has(key)) targets.set(key, new THREE.WebGLRenderTarget(width, height, {
+          depthBuffer: false, colorSpace: THREE.SRGBColorSpace
+        }));
+        const pass = targets.get(key);
+        u.horizontal.value = true;
+        u.original.value = u.source.value;
+        renderer.setRenderTarget(pass);
+        renderer.render(new THREE.Scene().add(obj), camera);
+        u.horizontal.value = false;
+        u.source.value = pass.texture;
+      }
     }
+    obj?.updateFrame?.(plan.seconds);
     if (obj?.isTexture) scene.background = obj;
     else if (obj) scene.add(obj);
     renderer.setRenderTarget(destination);

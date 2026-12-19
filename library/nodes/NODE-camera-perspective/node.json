@@ -1,0 +1,55 @@
+{
+  "id": "NODE-camera-perspective",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Perspective camera looking at the origin",
+  "example": "add item NODE-camera-perspective",
+  "limits": "Must be away from the origin.",
+  "implementation": "camera",
+  "inputs": {},
+  "outputs": {
+    "camera": "camera"
+  },
+  "properties": {
+    "fov": {
+      "label": "Vertical FOV",
+      "type": "number",
+      "default": 42,
+      "unit": "degrees",
+      "help": "Vertical field of view",
+      "group": "Core",
+      "min": 1,
+      "max": 160
+    },
+    "x": {
+      "label": "X",
+      "type": "number",
+      "default": 0,
+      "unit": "units",
+      "help": "Position on the x axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    },
+    "y": {
+      "label": "Y",
+      "type": "number",
+      "default": 1.45,
+      "unit": "units",
+      "help": "Position on the y axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    },
+    "z": {
+      "label": "Z",
+      "type": "number",
+      "default": 5,
+      "unit": "units",
+      "help": "Position on the z axis",
+      "group": "Advanced",
+      "min": -100,
+      "max": 100
+    }
+  }
+}

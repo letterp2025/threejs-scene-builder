@@ -2,6 +2,8 @@
 
 **Study date:** 2026-12-19
 
+> This study records the six-node starting point. For the subsequent implementation, supported controls, examples and comparison measurements, see the [property reference](../NODE_CAPABILITIES.md).
+
 **Purpose:** Clarify how Three.js and DaVinci Resolve Fusion relate to this project, what node properties should do, and a realistic feature boundary. This is a design study, not an implementation task.
 
 ## Short answer

@@ -25,6 +25,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 ## Where to work
 
 - [User Guide](USER_GUIDE.md) explains project folders, graph JSON, library references, CLI rendering and desktop editing.
+- [Node capabilities](docs/NODE_CAPABILITIES.md) maps supported properties to code and records the Orange Grain comparison. Open [Orange Grain](sample-project/orange-grain/scene.graph.json), [Film Wear](sample-project/film-wear/scene.graph.json), [Orbit](sample-project/orbit/scene.graph.json) or [Crystal](sample-project/crystal/scene.graph.json) with the desktop editor.
 - [Three.js and Fusion study](docs/STUDY/THREEJS_AND_FUSION_PROCEDURAL_NODES.md) compares their roles and recommends a focused property and feature model for the procedural node system.
 - [Fusion node catalog and focus](docs/STUDY/FUSION_NODE_CATALOG_AND_FOCUS.md) lists documented Fusion 21.1 built-ins and Krokodove tools, with guidance on what to build, defer or skip.
 - [Masked grain walkthrough](cli/README.md#grain-patches) builds soft patches of grain on black with three nodes or one reusable element.

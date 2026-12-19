@@ -66,6 +66,7 @@ In Inspector, select **patches** to change coverage, scale, softness or seed. Se
 | `add FILE amount NODE-value-number value=0.1` | Add a numeric control |
 | `connect FILE amount.value bg.opacity` | Override a numeric property. Remove any animation writing it first |
 | `disconnect FILE bg.opacity` | Restore the saved local value |
+| `unpack FILE dust` | Replace one element with its editable nodes, preserving links, output and compatible clips |
 | `set FILE pulse interval=4 depth=0.2` | Edit an animation instance |
 | `remove FILE ID` | Remove an instance, its links and any attached clips |
 | `validate FILE` | Require a valid output and resolve the graph at frame zero |
@@ -73,9 +74,27 @@ In Inspector, select **patches** to change coverage, scale, softness or seed. Se
 
 Success writes a JSON object with `ok: true` to stdout. Errors return exit code 1 and JSON on stderr. For example, if `bg/field.sampleSize` cannot divide the dimensions, set a common divisor on `bg`. Invalid edits fail before replacing the graph. Use one writer per graph.
 
+## Blend and filter a layer
+
+```powershell
+$file = 'sample-project/my-film/scene.graph.json'
+node cli/main.js new $file
+node cli/main.js add $file base NODE-background "color=#fe5504"
+node cli/main.js add $file wear ELM-aged-film count=24
+node cli/main.js add $file merge NODE-composite blendMode=screen opacity=0.6
+node cli/main.js connect $file base.layer merge.background
+node cli/main.js connect $file wear.layer merge.foreground
+node cli/main.js output $file merge.layer
+node cli/main.js preview $file 0 screen.png
+node cli/main.js set $file merge blendMode=soft-light blendSpace=srgb
+node cli/main.js preview $file 0 soft-light.png
+```
+
+Use `inspect NODE-composite` for all 26 mode IDs. Filters take a layer at `source`. A material accepts a layer at `texture`. Camera, light and material outputs connect to matching inputs on the primitive or OBJ mesh. See the [property matrix](../docs/NODE_CAPABILITIES.md).
+
 ## Graph schema 1
 
-- `runtime` pins builder and Three.js versions. Definitions resolve by exact `ref` and `version` from the checkout. Restore the matching release for older graphs.
+- `runtime` pins builder and Three.js versions. Definitions resolve by exact `ref` and `version` after compatible upgrades. Reading a 1.0.0 composite, grain or noise mask fills only its new 1.1.0 controls in memory. A successful edit persists the upgraded graph. Defaults preserve Normal in linear light, full threshold softness, unit stretch and seven noise octaves. Restore a matching checkout for other unsupported versions.
 - `settings` stores width, height, fps and frame count. Valid indices run from zero through frames minus one. Time in seconds equals frame divided by fps.
 - `nodes` contains instances with unique `id`, stable definition `ref`, `version` and explicit `props`. IDs start with a letter followed by letters, digits, underscores or hyphens. A file node accepts a PNG or JPEG below the graph directory, for example `file=assets/plate.png`.
 - `links` stores pairs such as `{"from":"bg.layer","to":"subject.background"}`. Connect matching types. A port has one writer and the graph must be acyclic.

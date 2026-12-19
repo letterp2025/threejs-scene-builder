@@ -1,7 +1,7 @@
 {
   "id": "NODE-texture-grain",
   "kind": "node",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Full frame seeded grain over a solid color",
   "example": "add grain NODE-texture-grain",
   "limits": "Opaque plate. Integer sample size.",
@@ -59,7 +59,8 @@
       "min": 1,
       "max": 4294967295,
       "unit": "integer",
-      "help": "Repeatable random sequence"
+      "help": "Repeatable random sequence",
+      "group": "Advanced"
     },
     "offsetX": {
       "label": "offset x",
@@ -68,7 +69,8 @@
       "min": -100000,
       "max": 100000,
       "unit": "px",
-      "help": "Wrapped horizontal shift"
+      "help": "Wrapped horizontal shift",
+      "group": "Advanced"
     },
     "offsetY": {
       "label": "offset y",
@@ -77,7 +79,21 @@
       "min": -100000,
       "max": 100000,
       "unit": "px",
-      "help": "Wrapped vertical shift"
+      "help": "Wrapped vertical shift",
+      "group": "Advanced"
+    },
+    "softness": {
+      "label": "Threshold softness",
+      "type": "number",
+      "default": 1,
+      "unit": "ratio",
+      "help": "Width of the transition above threshold",
+      "group": "Advanced",
+      "min": 0.001,
+      "max": 1
     }
-  }
+  },
+  "addedInMinor": [
+    "softness"
+  ]
 }

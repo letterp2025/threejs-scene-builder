@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "field",
+      "ref": "NODE-background",
+      "version": "1.0.0",
+      "props": {
+        "color": "#060811",
+        "style": "gradient",
+        "endColor": "#341921",
+        "angle": 110
+      }
+    },
+    {
+      "id": "disc",
+      "ref": "NODE-shape",
+      "version": "1.0.0",
+      "props": {
+        "shape": "ellipse",
+        "color": "#ff6935",
+        "width": 620,
+        "height": 620,
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "feather": 1
+      }
+    },
+    {
+      "id": "shift",
+      "ref": "NODE-transform",
+      "version": "1.0.0",
+      "props": {
+        "x": 0,
+        "y": 72,
+        "scale": 1,
+        "angle": 0,
+        "edges": "black"
+      }
+    },
+    {
+      "id": "tone",
+      "ref": "NODE-color-adjust",
+      "version": "1.0.0",
+      "props": {
+        "brightness": 0,
+        "contrast": 1,
+        "saturation": 0.78
+      }
+    },
+    {
+      "id": "sun",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "screen",
+        "blendSpace": "linear"
+      }
+    },
+    {
+      "id": "dust",
+      "ref": "ELM-aged-film",
+      "version": "1.0.0",
+      "props": {
+        "opacity": 0.21,
+        "offsetX": 0,
+        "offsetY": 0,
+        "coverage": 0.36,
+        "count": 34,
+        "width": 1.2,
+        "scratchStrength": 0.76,
+        "seed": 42
+      }
+    },
+    {
+      "id": "finish",
+      "ref": "NODE-composite",
+      "version": "1.1.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1,
+        "blendMode": "screen",
+        "blendSpace": "linear"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "disc.layer",
+      "to": "shift.source"
+    },
+    {
+      "from": "shift.layer",
+      "to": "tone.source"
+    },
+    {
+      "from": "tone.layer",
+      "to": "sun.foreground"
+    },
+    {
+      "from": "field.layer",
+      "to": "sun.background"
+    },
+    {
+      "from": "sun.layer",
+      "to": "finish.background"
+    },
+    {
+      "from": "dust.layer",
+      "to": "finish.foreground"
+    }
+  ],
+  "timeline": [
+    {
+      "id": "jitter",
+      "ref": "ANM-grain-flicker",
+      "version": "1.0.0",
+      "target": "dust",
+      "props": {
+        "start": 0,
+        "duration": 120,
+        "seed": 1831565813,
+        "interval": 4,
+        "range": 12,
+        "depth": 0.4
+      }
+    }
+  ],
+  "output": "finish.layer"
+}

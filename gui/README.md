@@ -18,6 +18,8 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 5. In **Project**, set width, height, frame rate and total frames. Duration in seconds follows these values. Saving settings preserves explicit clip lengths.
 6. Use **File → Reload** after CLI changes. Use one writer per graph.
 
+The Inspector groups optional fields under **Advanced** and **Expert**. Select **Unpack into nodes** on a saved element to edit its underlying operations. This replaces that instance in the project graph. See the [sample walkthroughs](../USER_GUIDE.md#explore-the-visual-library).
+
 ## Review and export
 
 Use **Play** to start from the current frame and **Pause** to stop there. Drag the slider or use its arrow keys for individual frames. Playback stops at the last frame. Play again to restart. For a still, pause and use **File → Export PNG**. A native save dialog opens in the folder containing the scene graph and suggests a frame-specific PNG name. Confirm the location to save the current frame at the project dimensions, regardless of preview zoom. Cancel to return without exporting. Use the [CLI](../cli/README.md) for a numbered sequence.

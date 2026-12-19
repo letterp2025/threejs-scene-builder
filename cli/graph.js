@@ -15,8 +15,28 @@ function fields(obj, names, label) {
   for (const key of Object.keys(obj)) check(names.includes(key), label + ' unexpected ' + key);
 }
 
-function asset(dir, file, id) {
-  check(!isAbsolute(file) && /\.(png|jpe?g)$/i.test(file), id + '.file needs a relative PNG or JPEG');
+// Only fill newly introduced controls. Missing original fields still fail validation.
+export function upgrade(graph) {
+  if (!Array.isArray(graph?.nodes)) return graph;
+  let changed = false;
+  const nodes = graph.nodes.map(node => {
+    if (node?.version !== '1.0.0' || !node.props || Array.isArray(node.props) || typeof node.props !== 'object') return node;
+    const def = definition(node.ref);
+    if (!def.addedInMinor) return node;
+    changed = true;
+    const props = { ...node.props };
+    for (const key of def.addedInMinor) {
+      check(!Object.hasOwn(props, key), node.id + '.' + key + ' requires ' + def.version);
+      props[key] = def.properties[key].default;
+    }
+    return { ...node, version: def.version, props };
+  });
+  return changed ? { ...graph, nodes } : graph;
+}
+
+function asset(dir, file, id, model) {
+  check(!isAbsolute(file) && (model ? /\.obj$/i : /\.(png|jpe?g)$/i).test(file),
+    id + '.file needs a relative ' + (model ? 'OBJ' : 'PNG or JPEG'));
   try {
     const full = realpathSync(resolve(dir, file));
     const rel = relative(realpathSync(dir), full);
@@ -62,7 +82,45 @@ function expand(nodes, links, output) {
   return { flat, edges, output: aliases.get(output) ?? output };
 }
 
+// Replace an instance with its resolved children while preserving its public output ID.
+export function unpack(graph, id) {
+  const element = graph.nodes.find(n => n.id === id);
+  check(element, 'Unknown instance ' + id);
+  const def = definition(element.ref, element.version);
+  check(def.kind === 'element', id + ' is not an element');
+  validateProperties(def.properties, element.props, id);
+  const { flat, edges, output } = expand([element], graph.links, graph.output);
+  const used = new Set([...graph.nodes, ...graph.timeline].map(n => n.id));
+  const names = new Map();
+  for (const child of flat) {
+    const base = child.id.replace('/', '-');
+    let name = id + '/' + def.output === child.id + '.layer' ? id : base;
+    for (let i = 2; name !== id && used.has(name); i++) name = base + '-' + i;
+    names.set(child.id, name);
+    used.add(name);
+    child.id = name;
+  }
+  function endpoint(path) {
+    if (!path) return path;
+    const [node, key] = path.split('.');
+    return names.has(node) ? names.get(node) + '.' + key : path;
+  }
+  for (const clip of graph.timeline.filter(n => n.target === id)) {
+    const targets = definition(clip.ref, clip.version).tracks.map(({ key }) => {
+      const [child, prop] = def.expose[key]?.split('.') ?? [];
+      check(prop === key, 'Cannot remap ' + clip.id + '.' + key);
+      return names.get(id + '/' + child);
+    });
+    check(new Set(targets).size === 1, clip.id + ' spans multiple nodes');
+    clip.target = targets[0];
+  }
+  graph.nodes.splice(graph.nodes.indexOf(element), 1, ...flat);
+  graph.links = edges.map(e => ({ from: endpoint(e.from), to: endpoint(e.to) }));
+  graph.output = endpoint(output);
+}
+
 export function build(graph, dir, frame = 0, draft = false) {
+  graph = upgrade(graph);
   fields(graph, Object.keys(create()), 'graph');
   check(graph.schema === 1 && graph.runtime?.builder === runtime.builder &&
     graph.runtime.three === runtime.three, 'Unsupported schema or runtime. Expected schema 1 and ' + JSON.stringify(runtime));
@@ -121,7 +179,10 @@ export function build(graph, dir, frame = 0, draft = false) {
       check(!(graph.settings.width % props.sampleSize || graph.settings.height % props.sampleSize),
         id + '.sampleSize must divide width and height evenly');
     }
-    if (op.implementation === 'image') op.asset = asset(dir, props.file, id);
+    if (['camera','light'].includes(op.implementation))
+      check(Math.hypot(props.x, props.y, props.z) > 0, id + ' position must differ from the origin');
+    if (['image','obj'].includes(op.implementation))
+      op.asset = asset(dir, props.file, id, op.implementation === 'obj');
     visiting.delete(id);
     built.set(id, op);
     return op;

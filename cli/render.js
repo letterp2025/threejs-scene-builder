@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './graph.js';
 import { check } from './catalog.js';
+import { objLoaderSource } from './obj-loader.js';
 
 export function browserPath() {
   if (process.env.THREEJS_BROWSER) return process.env.THREEJS_BROWSER;
@@ -17,20 +18,20 @@ async function openPage(browser, plan) {
   const page = await browser.newPage();
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],
-    ['/grain.js', fileURLToPath(new URL('browser/grain.js', import.meta.url))],
-    ['/composite.js', fileURLToPath(new URL('browser/composite.js', import.meta.url))],
-    ['/render.js', fileURLToPath(new URL('browser/render.js', import.meta.url))]
+    ...['grain','composite','blend','filters','overlays','mesh','render'].map(name =>
+      ['/' + name + '.js', fileURLToPath(new URL('browser/' + name + '.js', import.meta.url))])
   ]);
   for (const op of plan.operations) if (op.asset) files.set('/assets/' + op.id, op.asset);
   // Fulfill only local dependencies for this graph. No HTTP listener or network access.
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'https://scene.invalid') return route.abort();
+    if (url.pathname === '/OBJLoader.js') return route.fulfill({ contentType: 'text/javascript', body: objLoaderSource() });
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Scene</title>' });
     const path = files.get(url.pathname);
     if (!path) return route.abort();
     return route.fulfill({ path, contentType: path.endsWith('.js') ? 'text/javascript' :
-      /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' });
+      /\.obj$/i.test(path) ? 'text/plain' : /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' });
   });
   await page.goto('https://scene.invalid/');
   await page.evaluate(async () => { window.draw = (await import('/render.js')).render; });

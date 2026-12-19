@@ -103,7 +103,7 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
         match args.first().map(String::as_str) {
             Some(
                 "list" | "read" | "new" | "set" | "settings" | "playback" | "add" | "animate"
-                | "output" | "remove" | "connect" | "disconnect" | "snapshot",
+                | "output" | "remove" | "unpack" | "connect" | "disconnect" | "snapshot",
             ) => (),
             _ => return Err("Unsupported graph operation".to_owned()),
         }

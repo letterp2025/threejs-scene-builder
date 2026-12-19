@@ -1,7 +1,7 @@
 {
   "id": "NODE-composite",
   "kind": "node",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Blend two layers through an optional mask",
   "example": "add composite NODE-composite",
   "limits": "Opaque layers. Mask brightness is read in linear light.",
@@ -42,6 +42,58 @@
       "max": 1,
       "unit": "ratio",
       "help": "Maximum foreground contribution"
+    },
+    "blendMode": {
+      "label": "Blend mode",
+      "type": "enum",
+      "default": "normal",
+      "unit": "choice",
+      "help": "Apply mode before mask and opacity",
+      "group": "Core",
+      "choices": [
+        "normal",
+        "screen",
+        "dissolve",
+        "darken",
+        "multiply",
+        "color-burn",
+        "linear-burn",
+        "darker-color",
+        "lighten",
+        "color-dodge",
+        "linear-dodge",
+        "lighter-color",
+        "overlay",
+        "soft-light",
+        "hard-light",
+        "vivid-light",
+        "linear-light",
+        "pin-light",
+        "difference",
+        "exclusion",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity",
+        "hypotenuse",
+        "geometric"
+      ]
+    },
+    "blendSpace": {
+      "label": "Blend space",
+      "type": "enum",
+      "default": "linear",
+      "unit": "choice",
+      "help": "Color space for blending and opacity",
+      "group": "Advanced",
+      "choices": [
+        "linear",
+        "srgb"
+      ]
     }
-  }
+  },
+  "addedInMinor": [
+    "blendMode",
+    "blendSpace"
+  ]
 }

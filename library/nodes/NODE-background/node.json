@@ -1,0 +1,53 @@
+{
+  "id": "NODE-background",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Solid color or directional gradient",
+  "example": "add item NODE-background",
+  "limits": "Opaque full frame layer.",
+  "implementation": "background",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "color": {
+      "label": "Base",
+      "type": "color",
+      "default": "#ff5704",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "style": {
+      "label": "Fill",
+      "type": "enum",
+      "default": "solid",
+      "unit": "choice",
+      "help": "Choose a solid or two-color ramp",
+      "group": "Core",
+      "choices": [
+        "solid",
+        "gradient"
+      ]
+    },
+    "endColor": {
+      "label": "Gradient end",
+      "type": "color",
+      "default": "#301532",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "angle": {
+      "label": "Angle",
+      "type": "number",
+      "default": 0,
+      "unit": "degrees",
+      "help": "Counterclockwise turn",
+      "group": "Advanced",
+      "min": -360,
+      "max": 360
+    }
+  }
+}

@@ -1,8 +1,14 @@
 # Task Order: Procedural Node Scope and Property Coverage
 
 - **Task ID:** THREEJS-LIBRARY-002
-- **Status:** Planned; scope captured, implementation not started
+- **Status:** Implemented for the selected subset. Native desktop interaction review remains open.
 - **Last updated:** 2026-12-19
+
+## Implementation record
+
+The [property matrix](../NODE_CAPABILITIES.md) covers all six phases and links the supported properties to the code. The library now has 21 nodes, three elements and two reusable animations. The CLI and desktop share the same schemas. Existing 1.0.0 composite, noise mask and grain instances gain the new defaults on load. The [user guide](../../USER_GUIDE.md#explore-the-visual-library) covers editable examples and unpacking.
+
+The CLI rendered a chart of all 26 blend modes, the earlier grain patches graph and the Orange Grain, Film Wear, Orbit and Crystal examples. The [frame comparison](../NODE_CAPABILITIES.md#orange-grain-comparison) covers the peak Soft Light look. Exact Fusion parity remains unverified. The desktop passed an offline Cargo check. Manual Inspector and unpacking review remains open.
 
 ## Objective
 
@@ -82,7 +88,7 @@ Keep stable library IDs and semantic versions. A compatible node revision should
 
 ## Boundaries
 
-- This task order records scope; it does not implement nodes or expand the current Inspector in this pass.
+- Keep new controls tied to the shared manifest and renderer.
 - Do not promise complete Three.js API coverage or complete Fusion parity.
 - Do not add arbitrary controls without corresponding validation and renderer behavior.
 - Do not fold animation curves into static properties. General BezierSpline/keyframe editing is a separate future task.

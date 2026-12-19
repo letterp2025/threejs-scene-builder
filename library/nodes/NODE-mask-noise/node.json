@@ -1,7 +1,7 @@
 {
   "id": "NODE-mask-noise",
   "kind": "node",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Soft irregular patches in grayscale",
   "example": "add noiseMask NODE-mask-noise",
   "limits": "White reveals the foreground. Black hides it.",
@@ -45,7 +45,8 @@
       "min": 0,
       "max": 1,
       "unit": "ratio",
-      "help": "Adds fine irregularities to the edges"
+      "help": "Adds fine irregularities to the edges",
+      "group": "Advanced"
     },
     "seed": {
       "label": "mask seed",
@@ -54,7 +55,8 @@
       "min": 1,
       "max": 4294967295,
       "unit": "integer",
-      "help": "Change the arrangement of patches"
+      "help": "Change the arrangement of patches",
+      "group": "Advanced"
     },
     "offsetX": {
       "label": "mask offset x",
@@ -63,7 +65,8 @@
       "min": -100000,
       "max": 100000,
       "unit": "px",
-      "help": "Shift the patches horizontally"
+      "help": "Shift the patches horizontally",
+      "group": "Advanced"
     },
     "offsetY": {
       "label": "mask offset y",
@@ -72,7 +75,32 @@
       "min": -100000,
       "max": 100000,
       "unit": "px",
-      "help": "Shift the patches vertically"
+      "help": "Shift the patches vertically",
+      "group": "Advanced"
+    },
+    "stretch": {
+      "label": "Horizontal stretch",
+      "type": "number",
+      "default": 1,
+      "unit": "ratio",
+      "help": "Widen or compress patches",
+      "group": "Advanced",
+      "min": 0.01,
+      "max": 100
+    },
+    "octaves": {
+      "label": "Octaves",
+      "type": "integer",
+      "default": 7,
+      "unit": "layers",
+      "help": "Number of noise frequencies",
+      "group": "Expert",
+      "min": 1,
+      "max": 10
     }
-  }
+  },
+  "addedInMinor": [
+    "stretch",
+    "octaves"
+  ]
 }

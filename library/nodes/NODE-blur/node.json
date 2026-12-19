@@ -1,0 +1,31 @@
+{
+  "id": "NODE-blur",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Gaussian blur",
+  "example": "add item NODE-blur",
+  "limits": "Opaque full frame layer.",
+  "implementation": "blur",
+  "inputs": {
+    "source": {
+      "type": "layer",
+      "required": false,
+      "fallback": "Black"
+    }
+  },
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "radius": {
+      "label": "Radius",
+      "type": "number",
+      "default": 6,
+      "unit": "px",
+      "help": "Gaussian filter radius",
+      "group": "Core",
+      "min": 0,
+      "max": 16
+    }
+  }
+}

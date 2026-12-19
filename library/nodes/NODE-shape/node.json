@@ -1,0 +1,95 @@
+{
+  "id": "NODE-shape",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Rectangle or ellipse on black for shapes and masks",
+  "example": "add item NODE-shape",
+  "limits": "Opaque full frame layer.",
+  "implementation": "shape",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "shape": {
+      "label": "Shape",
+      "type": "enum",
+      "default": "ellipse",
+      "unit": "choice",
+      "help": "Filled silhouette",
+      "group": "Core",
+      "choices": [
+        "ellipse",
+        "rectangle"
+      ]
+    },
+    "color": {
+      "label": "Fill",
+      "type": "color",
+      "default": "#ffffff",
+      "unit": "sRGB",
+      "help": "Six digit hex color",
+      "group": "Core"
+    },
+    "width": {
+      "label": "Width",
+      "type": "number",
+      "default": 520,
+      "unit": "px",
+      "help": "Full width",
+      "group": "Core",
+      "min": 1,
+      "max": 32000
+    },
+    "height": {
+      "label": "Height",
+      "type": "number",
+      "default": 520,
+      "unit": "px",
+      "help": "Full height",
+      "group": "Core",
+      "min": 1,
+      "max": 32000
+    },
+    "x": {
+      "label": "Center X",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "help": "Right of frame center",
+      "group": "Core",
+      "min": -16384,
+      "max": 16384
+    },
+    "y": {
+      "label": "Center Y",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "help": "Above frame center",
+      "group": "Core",
+      "min": -16384,
+      "max": 16384
+    },
+    "angle": {
+      "label": "Angle",
+      "type": "number",
+      "default": 0,
+      "unit": "degrees",
+      "help": "Counterclockwise turn",
+      "group": "Advanced",
+      "min": -360,
+      "max": 360
+    },
+    "feather": {
+      "label": "Feather",
+      "type": "number",
+      "default": 1,
+      "unit": "px",
+      "help": "Soft transition around the contour",
+      "group": "Advanced",
+      "min": 0,
+      "max": 4096
+    }
+  }
+}

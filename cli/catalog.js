@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { matches } from './browser/search.js';
 
 export function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -29,7 +30,9 @@ for (const kind of ['node', 'element', 'animation']) {
     check(entry.kind === kind && entry.id === folder.name && !catalog.has(entry.id),
       'Invalid or duplicate entry ' + folder.name);
     if (kind === 'node') {
-      check(['number','grain','box','image','noiseMask','composite'].includes(entry.implementation),
+      check(['number','grain','box','image','noiseMask','composite','background','pattern','shape',
+        'text','scratches','flakes','transform','adjust','blur','glow','primitive','obj','camera',
+        'light','material'].includes(entry.implementation),
         'Unsupported implementation for ' + entry.id);
     }
     if (kind === 'element') {
@@ -48,19 +51,24 @@ for (const kind of ['node', 'element', 'animation']) {
         const spec = def.properties[key];
         check(spec, 'Bad property ' + path);
         entry.properties[name] = { ...spec, default: n.props[key] ?? spec.default };
+        if (entry.labels?.[name]) entry.properties[name].label = entry.labels[name];
       }
       const out = port(entry.output);
       check(out.def.outputs[out.key] === 'layer', 'Expected layer output on ' + entry.id);
       entry.inputs = {};
       entry.outputs = { layer: 'layer' };
     }
+    for (const [key, spec] of Object.entries(entry.properties)) {
+      spec.group ??= 'Core';
+      check(['Core','Advanced','Expert'].includes(spec.group), entry.id + '.' + key + ' invalid group');
+    }
+    validateProperties(entry.properties, defaults(entry.properties), entry.id);
     catalog.set(entry.id, entry);
   }
 }
 
 export function search(term = '') {
-  return [...catalog.values()].filter(d =>
-    (d.id + ' ' + d.description).toLowerCase().includes(term.toLowerCase()));
+  return [...catalog.values()].filter(d => matches(d, term));
 }
 
 export function defaults(schema) {
@@ -77,9 +85,15 @@ export function validateProperties(schema, props, id) {
     const name = id + '.' + key;
     if (spec.type === 'color') {
       check(typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value), name + ' needs #rrggbb');
+    } else if (spec.type === 'enum') {
+      check(spec.choices.includes(value), name + ' must be one of ' + spec.choices.join(', '));
+    } else if (spec.type === 'string') {
+      check(typeof value === 'string' && value.trim() && !/[\r\n\0]/.test(value) && value.length <= spec.maxLength,
+        name + ' needs one line of 1 to ' + spec.maxLength + ' characters');
     } else if (spec.type === 'asset') {
       check(typeof value === 'string' && value.length, name + ' needs a file path');
     } else {
+      check(['number','integer'].includes(spec.type), name + ' unsupported type ' + spec.type);
       check(Number.isFinite(value) && (spec.type !== 'integer' || Number.isInteger(value))
         && value >= spec.min && value <= spec.max,
         name + ' must be ' + spec.type + ' in [' + spec.min + ', ' + spec.max + ']');
