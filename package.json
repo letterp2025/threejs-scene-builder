@@ -3,6 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "CLI and Tauri editor for building, previewing, and rendering Three.js scene graphs.",
+  "license": "MIT",
+  "author": "letterp2025",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/letterp2025/threejs-scene-builder.git"
+  },
+  "homepage": "https://github.com/letterp2025/threejs-scene-builder#readme",
+  "bugs": {
+    "url": "https://github.com/letterp2025/threejs-scene-builder/issues"
+  },
+  "keywords": [
+    "three.js",
+    "scene-graph",
+    "cli",
+    "tauri",
+    "creative-tools"
+  ],
   "engines": {
     "node": ">=22.12"
   },

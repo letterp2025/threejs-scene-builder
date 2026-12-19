@@ -2,6 +2,10 @@
 
 Build a scene with the CLI or Tauri desktop editor. Both edit the same project-owned graph JSON. A shared Three.js renderer produces PNG stills and numbered frame sequences.
 
+## Project status
+
+This is an early-stage project. The CLI renderer and Tauri editor are implemented, while the graph format and reusable library are still evolving. The project currently runs from a checkout and is not published to npm. See [the evaluation](docs/EVALUATION.md) for current limitations.
+
 ## Get started
 
 Use Node.js 22.12 or newer, npm and Edge or Chrome with WebGL 2. The desktop editor also needs Cargo, a Rust toolchain and native Tauri prerequisites (on Windows, MSVC build tools and WebView2). Run from the repository root.
@@ -27,3 +31,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 - [CLI/runtime task order](docs/TASKS/TASK-ORDER_THREEJS_CLI.md), [scene graph node visuals task order](docs/TASKS/TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md), and [preview zoom and focus task order](docs/TASKS/TASK-ORDER_PREVIEW_ZOOM_FULLSCREEN.md) record implementation and follow-up. The [initial evaluation](docs/EVALUATION.md) records performance.
 
 This repository owns the renderer and the canonical [noise grain element](library/elements/ELM-noise-grain/element.json). [Video Production System](https://github.com/letterp2025/video-production-system) owns video workflows. Keep production graphs, assets and outputs with the video project. VPS workbench integration remains separate.
+
+## License
+
+Repository-authored code and documentation are licensed under the [MIT License](LICENSE). Dependencies retain their own licenses.
