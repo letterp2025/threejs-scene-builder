@@ -33,18 +33,60 @@ input,select { background:#191d23 }
 .element { --mark:var(--orange) }
 .node { --mark:var(--blue) }
 .animation { --mark:#bda0ff }
-section { min-height:0; display:grid; grid-template-rows:40px minmax(0,1fr) 38px 134px; background:#14171b }
-.strip { justify-content:space-between }
-#monitor { display:grid; place-items:center; padding:14px; overflow:auto; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr) }
-#preview { width:100%; height:100%; object-fit:contain }
-#welcome { text-align:center; align-self:safe center; max-width:380px }
+section { min-height:0; display:grid; grid-template-rows:40px minmax(160px,1fr) 38px minmax(132px,24vh); background:#14171b }
+.strip { min-width:0; justify-content:space-between }
+.panel-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:6px; min-width:0 }
+.panel-toolbar button { padding:5px 8px; font-size:12px }
+.panel-toolbar output { min-width:44px; color:var(--muted); font-size:12px; text-align:center; font-variant-numeric:tabular-nums }
+#resolution { margin-right:auto; padding-left:12px }
+#output { max-width:42%; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#monitor { position:relative; min-width:0; min-height:0; overflow:hidden; background:#101216; touch-action:none; user-select:none }
+#previewStage { position:absolute; overflow:hidden; box-shadow:0 2px 12px #0008; transform-origin:0 0; touch-action:none }
+#previewStage[hidden] { display:none }
+#preview { display:block; width:100%; height:100%; object-fit:fill; pointer-events:none; user-select:none }
+#previewStage.is-zoomed { cursor:grab }
+#previewStage.is-panning { cursor:grabbing }
+#welcome { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center }
+#welcome[hidden] { display:none }
 .plate { width:115px; height:54px; margin:auto; transform:skewY(-8deg); background:radial-gradient(circle,#ff965c 1.3px,transparent 1.6px) 0 0/5px 5px; mask-image:linear-gradient(110deg,black 20%,transparent) }
 h1 { margin:14px 0 0; font-size:24px; letter-spacing:-.7px }
 #welcome button { margin-top:10px }
-#graph { display:flex; gap:22px; padding:15px; align-items:center; overflow:auto; background:radial-gradient(#323842 1px,transparent 1px) 0 0/15px 15px }
-.block { flex:none; text-align:left; background:var(--panel); border-top:3px solid var(--mark); position:relative }
-.block[aria-pressed=true] { outline:1px solid var(--mark); outline-offset:2px }
-em { color:var(--mark); font-size:11px; font-style:normal }
+#graph { position:relative; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:radial-gradient(#323842 1px,transparent 1px) 0 0/15px 15px; scrollbar-color:#626c78 #191c21; outline:none }
+#graph:focus-visible { box-shadow:inset 0 0 0 2px var(--blue) }
+#graphSizer { position:relative; min-width:100%; min-height:100% }
+#graphCanvas { position:absolute; transform-origin:0 0; isolation:isolate }
+#graphEdges,#graphNodes { position:absolute; inset:0; overflow:visible }
+#graphEdges { z-index:0; pointer-events:none }
+.graph-edge { fill:none; stroke:#91a0b2; stroke-width:1.7px; opacity:.58; vector-effect:non-scaling-stroke; pointer-events:stroke; cursor:pointer; transition:opacity .12s,stroke-width .12s }
+.graph-edge.animation-edge { stroke:#bda0ff; stroke-dasharray:5 5; opacity:.72 }
+.graph-edge:focus-visible,.graph-edge.is-active,.graph-edge.is-selected { opacity:1; stroke-width:3px }
+#graphEdges.has-active-edge .graph-edge:not(.is-active):not(.is-selected) { opacity:.14 }
+#graphEdges.has-selected-edge .graph-edge:not(.is-selected) { opacity:.14 }
+#graphNodes { z-index:1; pointer-events:none }
+.graph-port-marker { position:absolute; z-index:3; width:8px; height:8px; transform:translate(-50%,-50%); border:1px solid #14171b; border-radius:50%; background:#a9bacf; pointer-events:none }
+.graph-port-marker.animation-port { background:#bda0ff }
+.graph-card { position:absolute; width:248px; height:136px; display:flex; flex-direction:column; align-items:stretch; gap:5px; overflow:hidden; padding:10px 11px; border:1px solid #454d57; border-left:4px solid var(--kind); border-radius:5px; background:#242a31; color:var(--ink); text-align:left; white-space:normal; pointer-events:auto; box-shadow:0 3px 11px #0005; transition:background .12s,border-color .12s,box-shadow .12s }
+.graph-card.element { --kind:var(--orange) }
+.graph-card.node { --kind:var(--blue) }
+.graph-card.animation { --kind:#bda0ff }
+.graph-card:hover { border-color:var(--kind); background:#303740; box-shadow:0 5px 15px #0008 }
+.graph-card[aria-pressed=true] { border-color:var(--kind); background:#343c45; box-shadow:0 0 0 2px color-mix(in srgb,var(--kind) 55%,transparent),0 5px 16px #0009 }
+.graph-card.is-related { border-color:var(--kind); box-shadow:0 0 0 2px color-mix(in srgb,var(--kind) 40%,transparent) }
+.graph-card-top { min-height:17px; display:flex; align-items:center; justify-content:space-between; gap:6px }
+.graph-card-kind { color:var(--kind); font-size:10px; font-weight:700; letter-spacing:.07em; line-height:1; text-transform:uppercase }
+.graph-card-status { display:flex; align-items:center; gap:4px; min-width:0 }
+.graph-card-badge { max-width:132px; overflow:hidden; padding:2px 5px; border:1px solid #4a515b; border-radius:3px; color:#c9d0d9; font-size:9px; line-height:1.1; text-overflow:ellipsis; white-space:nowrap }
+.graph-card-badge.output { border-color:#8a563d; color:#ffad84 }
+.graph-card-badge.target { border-color:#66558a; color:#d1c1ff }
+.graph-card-title { overflow:hidden; color:#f2f3f5; font-size:14px; font-weight:650; line-height:1.2; text-overflow:ellipsis; white-space:nowrap }
+.graph-card-ref { overflow:hidden; color:#b8c0ca; font-size:10px; line-height:1.25; text-overflow:ellipsis; white-space:nowrap }
+.graph-card-description { display:-webkit-box; overflow:hidden; color:#929eac; font-size:10px; line-height:1.3; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
+.graph-card-ports { display:flex; flex-wrap:wrap; gap:3px; overflow:hidden; margin-top:auto }
+.graph-port { max-width:100%; overflow:hidden; padding:2px 4px; border:1px solid #414a55; border-radius:3px; color:#aeb9c7; font-size:9px; line-height:1.15; text-overflow:ellipsis; white-space:nowrap }
+.graph-port.more { color:#8d99a8 }
+.graph-lane-label { position:absolute; color:#9682c9; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; pointer-events:none }
+#graphEmpty { position:absolute; top:48px; left:48px; max-width:280px; margin:0; color:#9da8b6; font-size:13px; pointer-events:none }
+#graphEmpty[hidden] { display:none }
 #inspector { margin-top:15px; overflow-wrap:anywhere }
 form { margin:16px 0 }
 label { justify-content:space-between; margin:8px 0; font-size:13px }
@@ -60,4 +102,25 @@ footer { background:var(--panel); border-top:1px solid var(--line); padding:10px
 .lane { position:relative; height:28px; overflow:hidden; background:#181b20 }
 .lane button { position:absolute; top:0; height:100%; background:#534274; border-color:#917cc0; padding:2px 8px; text-align:left; overflow:hidden }
 #status { padding:6px 15px; font-size:12px; overflow:auto; white-space:nowrap }
-@media(max-height:740px) { section { grid-template-rows:34px minmax(0,1fr) 33px 112px } body { grid-template-rows:50px minmax(0,1fr) 112px 30px } .plate { display:none } }
+@media(max-height:740px) { section { grid-template-rows:34px minmax(160px,1fr) 33px minmax(132px,22vh) } body { grid-template-rows:50px minmax(0,1fr) 100px 30px } .plate { display:none } }
+body.graph-focus,body.preview-focus { grid-template-rows:56px minmax(0,1fr) 0 30px }
+body.graph-focus > footer,body.preview-focus > footer { display:none }
+body.graph-focus main,body.preview-focus main { grid-template-columns:minmax(0,1fr) }
+body.graph-focus main > aside,body.preview-focus main > aside { display:none }
+body.graph-focus section { grid-template-rows:0 0 40px minmax(0,1fr) }
+body.graph-focus .preview-strip,body.graph-focus #monitor { display:none }
+body.preview-focus section { grid-template-rows:40px minmax(0,1fr) 0 0 }
+body.preview-focus .graph-strip,body.preview-focus #graph { display:none }
+body.graph-focus #graph,body.preview-focus #monitor { min-width:0; min-height:0 }
+@media(max-height:740px) {
+  body.graph-focus,body.preview-focus { grid-template-rows:50px minmax(0,1fr) 0 30px }
+  body.graph-focus section { grid-template-rows:0 0 34px minmax(0,1fr) }
+  body.preview-focus section { grid-template-rows:34px minmax(0,1fr) 0 0 }
+}
+@media(max-width:900px) {
+  header,.strip { padding-right:8px; padding-left:8px }
+  .panel-toolbar { gap:3px }
+  .panel-toolbar button { padding:4px 6px; font-size:11px }
+  .panel-toolbar output { min-width:36px; font-size:10px }
+  #output { max-width:24%; font-size:10px }
+}

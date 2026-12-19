@@ -1,14 +1,20 @@
 # Task Order: Preview Zoom and Focus Mode
 
 - **Task ID:** THREEJS-GUI-003
-- **Status:** Planned
+- **Status:** Implemented; desktop visual review pending
 - **Last updated:** 2026-12-19
+
+## Implementation record
+
+The Preview panel now has pointer-centered wheel zoom that activates only over the rendered image, pointer drag panning while zoomed, zoom buttons, **Fit**, and a preview-only focus mode. Zoom ranges from Fit at 100% to 800%. The application header remains available in focus mode. Zoom and pan transform the on-screen image while **Export PNG** continues to use the original full-resolution data URL.
+
+JavaScript syntax checks passed for the GUI modules. `cargo check --locked --offline --manifest-path gui/src-tauri/Cargo.toml` passed. Manual desktop interaction and visual review remain pending.
 
 ## Objective
 
 Make the rendered image easier to inspect by adding zoom controls and a preview-only expanded view. Keep this task scoped to the Preview panel. The preview can occupy the editor content area while the application header remains available, and the user can return to the normal layout without losing the open scene or selected frame.
 
-## Current behavior
+## Original behavior
 
 - `gui/src/index.html` places the Preview heading and image monitor in the central editor section.
 - The rendered PNG is shown in `#monitor` with `object-fit: contain` so its aspect ratio is preserved.
@@ -80,7 +86,7 @@ Make the rendered image easier to inspect by adding zoom controls and a preview-
 
 ## Open decisions
 
-- What maximum zoom level is useful for the expected 1080p and 4K renders?
+- Is 800% sufficient for detailed inspection of expected 4K renders?
 - Should zoom remain unchanged when a new frame arrives, or should a changed render reset to Fit? Prefer retaining the user's zoom when resolution is unchanged.
 - Should double-click toggle between Fit and the last zoom level, or are the visible controls and wheel sufficient?
 

@@ -1,8 +1,14 @@
 # Task Order: Scene Graph Node Visuals
 
 - **Task ID:** THREEJS-GUI-002
-- **Status:** Planned
+- **Status:** Implemented; desktop visual review pending
 - **Last updated:** 2026-12-19
+
+## Implementation record
+
+The graph view now uses compact rectangular cards, a stable link-derived column layout, SVG directional data connections, and dashed animation-to-target connections. Cards identify their kind, definition, connected ports, output state, and animation target. Hovering, focusing, or selecting a connection highlights it and its endpoints. The graph toolbar provides pointer-centered mouse-wheel zoom from 5% to 250%, zoom buttons, **Fit**, and graph-only focus mode. Zoom and layout remain GUI state and do not modify graph JSON.
+
+JavaScript syntax checks passed for the GUI modules. `cargo check --locked --offline --manifest-path gui/src-tauri/Cargo.toml` passed. Manual desktop interaction and visual review remain pending.
 
 ## Objective
 
@@ -10,7 +16,7 @@ Make the Tauri editor's scene graph easier to scan and understand by improving t
 
 This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior, renderer, node catalog, animation semantics, and scene output unchanged.
 
-## Current behavior
+## Original behavior
 
 - `gui/src/graph.js` renders graph nodes and animation instances into one horizontal strip.
 - Cards show the instance ID, reusable definition ID, incoming connection text, animation target text, and an output label when applicable.
@@ -100,7 +106,7 @@ This work is a GUI presentation task. Keep the existing graph JSON, CLI behavior
 - Should animation-to-target relationships use dashed paths or a compact target badge plus a separate line? Choose a treatment that cannot be mistaken for a typed data link.
 - If users later need to manually rearrange cards, should positions live in a separate GUI layout file or in optional graph metadata? Keep this outside the current scope.
 - What graph layout gives the clearest result for fan-in, fan-out, and animation targets? Evaluate a few representative graphs before settling the layout.
-- Which zoom limits feel useful for the supported graph sizes? Set and document them during implementation.
+- Review the 5% to 250% zoom range against larger real-world scene graphs and adjust if needed.
 
 ## Related documents
 

@@ -6,11 +6,21 @@
 <main>
 <aside><h2>Library</h2><input id="search" type="search" placeholder="Find a node or effect" aria-label="Search library"><div id="catalog"></div></aside>
 <section>
-<div class="strip"><h2>Preview</h2><span id="resolution"></span></div>
-<div id="monitor"><img id="preview" hidden alt="Rendered scene"><div id="welcome"><div class="plate"></div>
+<div class="strip preview-strip"><h2>Preview</h2><div class="panel-toolbar"><span id="resolution"></span>
+<button id="previewZoomOut" aria-label="Zoom out preview" title="Zoom out" disabled>−</button><output id="previewZoomValue" aria-label="Preview zoom">Fit</output>
+<button id="previewZoomIn" aria-label="Zoom in preview" title="Zoom in" disabled>+</button><button id="previewFit" disabled>Fit</button>
+<button id="previewFocus" aria-label="Focus preview" aria-pressed="false" title="Expand preview">Focus</button></div></div>
+<div id="monitor" aria-label="Rendered preview">
+<div id="previewStage" hidden><img id="preview" alt="Rendered scene"></div><div id="welcome"><div class="plate"></div>
 <h1>Start with film grain</h1><p>A full-frame plate with editable colors, density and motion.</p>
 <button id="starter" class="primary">Create grain scene</button></div></div>
-<div class="strip"><h2>Scene graph</h2><span id="output"></span></div><div id="graph"></div>
+<div class="strip graph-strip"><h2>Scene graph</h2><span id="output"></span><div class="panel-toolbar graph-toolbar">
+<button id="graphZoomOut" aria-label="Zoom out scene graph" title="Zoom out">−</button><output id="graphZoomValue" aria-label="Scene graph zoom">100%</output>
+<button id="graphZoomIn" aria-label="Zoom in scene graph" title="Zoom in">+</button><button id="graphFit">Fit</button>
+<button id="graphFocus" aria-label="Focus scene graph" aria-pressed="false" title="Expand scene graph">Focus</button></div></div>
+<div id="graph" role="region" aria-label="Scene graph canvas" tabindex="0">
+<div id="graphSizer"><div id="graphCanvas"><svg id="graphEdges" aria-label="Scene graph connections"></svg><div id="graphNodes"></div>
+<p id="graphEmpty" hidden>Choose an element or node from the library.</p></div></div></div>
 </section>
 <aside><h2>Inspector</h2><div id="inspector"></div></aside>
 </main>

@@ -2,7 +2,8 @@ import { $, items } from './ui.js';
 import { catalog } from './catalog.js';
 import { inspector } from './inspector.js';
 import { timeline } from './timeline.js';
-import { graphView } from './graph.js';
+import { graphView, initGraph } from './graph.js';
+import { hidePreview, initPreview, showPreview } from './preview.js';
 
 const { invoke } = window.__TAURI__.core;
 const cli = (...args) => invoke('scene', { args });
@@ -11,6 +12,44 @@ let busy = false;
 let generation = 0;
 let pending = null;
 let rendering = false;
+let focusMode = null;
+let focusOrigin = null;
+
+function syncFocusButton(id, active, panelName) {
+  const control = $(id);
+  control.textContent = active ? 'Restore' : 'Focus';
+  control.setAttribute('aria-label', active ? `Restore ${panelName} layout` : `Focus ${panelName}`);
+  control.setAttribute('aria-pressed', String(active));
+  control.title = active ? `Restore ${panelName} and other panels` : `Expand ${panelName}`;
+}
+
+function setFocusMode(nextMode) {
+  if (nextMode === focusMode) nextMode = null;
+  if (nextMode) focusOrigin = nextMode;
+  focusMode = nextMode;
+  document.body.classList.toggle('graph-focus', focusMode === 'graph');
+  document.body.classList.toggle('preview-focus', focusMode === 'preview');
+  syncFocusButton('graphFocus', focusMode === 'graph', 'scene graph');
+  syncFocusButton('previewFocus', focusMode === 'preview', 'preview');
+  if (!focusMode && focusOrigin) {
+    const originId = focusOrigin === 'graph' ? 'graphFocus' : 'previewFocus';
+    focusOrigin = null;
+    requestAnimationFrame(() => $(originId).focus({ preventScroll: true }));
+  }
+}
+
+function toggleFocusMode(panel) {
+  setFocusMode(focusMode === panel ? null : panel);
+}
+
+initGraph(() => toggleFocusMode('graph'));
+initPreview(() => toggleFocusMode('preview'));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && focusMode) {
+    event.preventDefault();
+    setFocusMode(null);
+  }
+});
 
 async function task(action) {
   if (busy) return;
@@ -32,7 +71,6 @@ function redraw() {
   const g = state.graph;
   const { width, height, frames } = g.settings;
   state.frame = Math.min(state.frame, frames - 1);
-  $('welcome').hidden = true;
   $('filename').textContent = state.file.split(/[\\/]/).pop();
   $('filename').title = state.file;
   $('resolution').textContent = width + ' × ' + height;
@@ -59,8 +97,7 @@ async function drain() {
       try {
         const { png } = await cli('snapshot', file, String(frame));
         if (ticket !== generation) continue;
-        $('preview').src = 'data:image/png;base64,' + png;
-        $('preview').hidden = false;
+        showPreview('data:image/png;base64,' + png);
         $('save').disabled = false;
         $('status').textContent = 'Frame ' + frame + '   /   ' + file;
       } catch (error) {
@@ -76,7 +113,9 @@ function refresh() {
   generation++;
   pending = null;
   $('save').disabled = true;
-  if (!state.graph.output || $('preview').dataset.file !== state.file) $('preview').hidden = true;
+  if (!state.graph.output || $('preview').dataset.file !== state.file) {
+    hidePreview($('preview').dataset.file !== state.file);
+  }
   $('preview').dataset.file = state.file;
   redraw();
   if (!state.graph.output) return 'Choose a layer as output to render the scene.';
