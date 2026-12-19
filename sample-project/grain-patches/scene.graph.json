@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "grain",
+      "ref": "NODE-texture-grain",
+      "version": "1.0.0",
+      "props": {
+        "backgroundColor": "#707070",
+        "grainColor": "#ffffff",
+        "sampleSize": 2,
+        "threshold": 0.8,
+        "opacity": 0.18,
+        "seed": 1831565813,
+        "offsetX": 0,
+        "offsetY": 0
+      }
+    },
+    {
+      "id": "patches",
+      "ref": "NODE-mask-noise",
+      "version": "1.0.0",
+      "props": {
+        "scale": 294,
+        "coverage": 0.36,
+        "softness": 0.88,
+        "detail": 0.56,
+        "seed": 42,
+        "offsetX": 0,
+        "offsetY": 0
+      }
+    },
+    {
+      "id": "blend",
+      "ref": "NODE-composite",
+      "version": "1.0.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "opacity": 1
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "grain.layer",
+      "to": "blend.foreground"
+    },
+    {
+      "from": "patches.layer",
+      "to": "blend.mask"
+    }
+  ],
+  "timeline": [],
+  "output": "blend.layer"
+}

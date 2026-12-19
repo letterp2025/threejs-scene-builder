@@ -8,29 +8,29 @@ Run `npm ci` from the checkout, then use `node cli/main.js` or `npm run --silent
 node cli/main.js list
 node cli/main.js search grain
 node cli/main.js inspect ELM-noise-grain
-node cli/main.js new output/demo/scene.graph.json width=1920 height=1080 frames=120 fps=30
-node cli/main.js add output/demo/scene.graph.json bg ELM-noise-grain
-node cli/main.js validate output/demo/scene.graph.json
-node cli/main.js preview output/demo/scene.graph.json 0 still.png
-node cli/main.js set output/demo/scene.graph.json bg opacity=0.035 "grainColor=#ffffff"
-node cli/main.js animate output/demo/scene.graph.json pulse ANM-grain-flicker bg start=0 duration=120 interval=3
-node cli/main.js add output/demo/scene.graph.json subject NODE-mesh-box
-node cli/main.js connect output/demo/scene.graph.json bg.layer subject.background
-node cli/main.js output output/demo/scene.graph.json subject.layer
-node cli/main.js animate output/demo/scene.graph.json turn ANM-rotate subject degrees=180
-node cli/main.js build output/demo/scene.graph.json 45
-node cli/main.js preview output/demo/scene.graph.json 45 revised.png
-node cli/main.js render output/demo/scene.graph.json 0 119 frames
+node cli/main.js new sample-project/demo/scene.graph.json width=1920 height=1080 frames=120 fps=30
+node cli/main.js add sample-project/demo/scene.graph.json bg ELM-noise-grain
+node cli/main.js validate sample-project/demo/scene.graph.json
+node cli/main.js preview sample-project/demo/scene.graph.json 0 still.png
+node cli/main.js set sample-project/demo/scene.graph.json bg opacity=0.035 "grainColor=#ffffff"
+node cli/main.js animate sample-project/demo/scene.graph.json pulse ANM-grain-flicker bg start=0 duration=120 interval=3
+node cli/main.js add sample-project/demo/scene.graph.json subject NODE-mesh-box
+node cli/main.js connect sample-project/demo/scene.graph.json bg.layer subject.background
+node cli/main.js output sample-project/demo/scene.graph.json subject.layer
+node cli/main.js animate sample-project/demo/scene.graph.json turn ANM-rotate subject degrees=180
+node cli/main.js build sample-project/demo/scene.graph.json 45
+node cli/main.js preview sample-project/demo/scene.graph.json 45 revised.png
+node cli/main.js render sample-project/demo/scene.graph.json 0 119 frames
 ```
 
-Paths passed after a frame resolve relative to the graph unless absolute. Use a dedicated output directory. Existing same-named frames and receipts are replaced. `render` includes both endpoints and writes six-digit PNG names. `preview FILE [FRAME] [OUTPUT.png]` defaults to frame zero and `preview.png`. `snapshot FILE [FRAME]` returns base64 PNG data in memory. `playback FILE` prepares the desktop editor’s base plan with animation bindings and inline image assets. The editor samples the plan at the requested frame using [shared motion code](browser/motion.js). Keep playback plans transient because they include project media. PNG receipts record the graph, first frame plan, browser version and frame interval. Keep the original assets available.
+Paths passed after a frame resolve relative to the graph unless absolute. Saved renders resolve relative to the graph folder. Put them in a dedicated directory to keep generated files separate from the graph. Existing same-named frames and receipts are replaced. `render` includes both endpoints and writes six-digit PNG names. `preview FILE [FRAME] [OUTPUT.png]` defaults to frame zero and `preview.png`. `snapshot FILE [FRAME]` returns base64 PNG data in memory. `playback FILE` prepares the desktop editor’s base plan with animation bindings and inline image assets. The editor samples the plan at the requested frame using [shared motion code](browser/motion.js). Keep playback plans transient because they include project media. PNG receipts record the graph, first frame plan, browser version and frame interval. Keep the original assets available.
 
 ## Grain patches
 
 For a still, add one element to a new scene. It has no animation until you add a clip.
 
 ```powershell
-$file = 'output/patch-study/scene.graph.json'
+$file = 'sample-project/patch-study/scene.graph.json'
 node cli/main.js new $file
 node cli/main.js add $file dust ELM-grain-patches
 node cli/main.js preview $file 0 still.png
@@ -41,7 +41,7 @@ node cli/main.js preview $file 0 sparse.png
 For separate cards in the editor, build the same initial look with three nodes. The compositor supplies the black background. You can route another layer into `blend.background` later.
 
 ```powershell
-$file = 'output/grain-patches/scene.graph.json'
+$file = 'sample-project/grain-patches-editor/scene.graph.json'
 node cli/main.js new $file
 node cli/main.js add $file grain NODE-texture-grain sampleSize=2 threshold=0.79 opacity=0.18
 node cli/main.js add $file patches NODE-mask-noise

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -52,9 +52,9 @@ test('editor workspace, playback, settings and PNG export', async t => {
   await idle();
   assert.equal(await page.isVisible('#previewStage canvas'), true, await page.textContent('#status'));
   await click('[data-node-id="noise-grain"]');
-  if (process.env.EDITOR_SCREENSHOTS) await page.screenshot({ path:'output/workspace.png' });
+  if (process.env.EDITOR_SCREENSHOTS) { mkdirSync('test-output', { recursive:true }); await page.screenshot({ path:'test-output/workspace.png' }); }
   await page.setViewportSize({ width:960, height:660 });
-  if (process.env.EDITOR_SCREENSHOTS) await page.screenshot({ path:'output/minimum.png' });
+  if (process.env.EDITOR_SCREENSHOTS) await page.screenshot({ path:'test-output/minimum.png' });
   for (const panel of ['graph','preview']) {
     await click('#' + panel + 'Focus');
     assert.equal(await page.isVisible('aside'), false);

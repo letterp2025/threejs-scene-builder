@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "dust",
+      "ref": "ELM-grain-patches",
+      "version": "1.0.0",
+      "props": {
+        "grainColor": "#ffffff",
+        "sampleSize": 2,
+        "threshold": 0.93,
+        "opacity": 0.37,
+        "seed": 1831565813,
+        "offsetX": 0,
+        "offsetY": 0,
+        "scale": 215,
+        "coverage": 0.31,
+        "softness": 0.155,
+        "detail": 0.62,
+        "maskSeed": 79,
+        "maskX": 0,
+        "maskY": 0
+      }
+    }
+  ],
+  "links": [],
+  "timeline": [],
+  "output": "dust.layer"
+}

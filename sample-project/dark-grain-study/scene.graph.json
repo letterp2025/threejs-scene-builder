@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "runtime": {
+    "builder": "0.1.0",
+    "three": "0.170.0"
+  },
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 120
+  },
+  "nodes": [
+    {
+      "id": "dust",
+      "ref": "ELM-noise-grain",
+      "version": "1.0.0",
+      "props": {
+        "backgroundColor": "#000000",
+        "grainColor": "#ffffff",
+        "sampleSize": 2,
+        "threshold": 0.995,
+        "opacity": 0.12,
+        "seed": 1831565813,
+        "offsetX": 0,
+        "offsetY": 0
+      }
+    }
+  ],
+  "links": [],
+  "timeline": [
+    {
+      "id": "flash",
+      "ref": "ANM-grain-flicker",
+      "version": "1.0.0",
+      "props": {
+        "start": 54,
+        "duration": 3,
+        "seed": 1831565813,
+        "interval": 1,
+        "range": 35,
+        "depth": 0.18
+      },
+      "target": "dust"
+    }
+  ],
+  "output": "dust.layer"
+}

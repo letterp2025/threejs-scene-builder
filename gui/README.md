@@ -1,6 +1,6 @@
 # Desktop editor
 
-Run `npm run app` from the checkout, or open a project with `npm run app -- output/grain/scene.graph.json`. Cargo assembles the frontend in the ignored `gui/dist/` directory and embeds it in the desktop app. Keep the checkout and its local Node dependencies available.
+Run `npm run app` from the checkout, or open a project with `npm run app -- sample-project/grain/scene.graph.json`. Cargo assembles the frontend in the ignored `gui/dist/` directory and embeds it in the desktop app. Keep the checkout and its local Node dependencies available.
 
 ## Workspace
 

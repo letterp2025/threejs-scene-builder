@@ -8,12 +8,12 @@ Use Node.js 22.12 or newer, npm and Edge or Chrome with WebGL 2. The desktop edi
 
 ```powershell
 npm ci
-node cli/main.js new output/grain/scene.graph.json
-node cli/main.js add output/grain/scene.graph.json bg ELM-noise-grain
-node cli/main.js preview output/grain/scene.graph.json 0 still.png
-node cli/main.js animate output/grain/scene.graph.json flicker ANM-grain-flicker bg interval=3
-node cli/main.js preview output/grain/scene.graph.json 4 animated.png
-npm run app -- output/grain/scene.graph.json
+node cli/main.js new sample-project/quickstart/scene.graph.json
+node cli/main.js add sample-project/quickstart/scene.graph.json bg ELM-noise-grain
+node cli/main.js preview sample-project/quickstart/scene.graph.json 0 still.png
+node cli/main.js animate sample-project/quickstart/scene.graph.json flicker ANM-grain-flicker bg interval=3
+node cli/main.js preview sample-project/quickstart/scene.graph.json 4 animated.png
+npm run app -- sample-project/quickstart/scene.graph.json
 ```
 
 Use a fresh path for `new`. Open an existing graph with the last command. Output paths resolve relative to the graph folder. Run `npm run app` without arguments to choose a blank scene, grain starter or existing project from **File**. The first desktop build compiles Rust dependencies.

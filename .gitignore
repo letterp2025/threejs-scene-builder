@@ -13,6 +13,11 @@ __pycache__/
 **/caches/
 **/.cache/
 **/output/
+test-output/
+sample-project/**/*.png
+sample-project/*.png
+sample-project/**/*.receipt.json
+sample-project/**/frames/
 **/renders/
 **/preview/
 gui/src-tauri/gen/
