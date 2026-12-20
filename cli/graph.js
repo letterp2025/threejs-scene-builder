@@ -20,30 +20,42 @@ export function upgrade(graph) {
   if (!Array.isArray(graph?.nodes)) return graph;
   let changed = false;
   const nodes = graph.nodes.map(node => {
-    if (node?.version !== '1.0.0' || !node.props || Array.isArray(node.props) || typeof node.props !== 'object') return node;
+    if (!node?.props || Array.isArray(node.props) || typeof node.props !== 'object') return node;
     const def = definition(node.ref);
+    if (def.properties.text?.multiline && typeof node.props.text === 'string' && node.props.text.includes('\r')) {
+      changed = true;
+      node = { ...node, props: { ...node.props, text: node.props.text.replace(/\r\n?/g, '\n') } };
+    }
+    if (node.version !== '1.0.0') return node;
     if (!def.addedInMinor) return node;
     changed = true;
     const props = { ...node.props };
     for (const key of def.addedInMinor) {
       check(!Object.hasOwn(props, key), node.id + '.' + key + ' requires ' + def.version);
-      props[key] = def.properties[key].default;
+      props[key] = def.legacyDefaults?.[key] ?? def.properties[key].default;
     }
     return { ...node, version: def.version, props };
   });
   return changed ? { ...graph, nodes } : graph;
 }
 
-function asset(dir, file, id, model) {
-  check(!isAbsolute(file) && (model ? /\.obj$/i : /\.(png|jpe?g)$/i).test(file),
-    id + '.file needs a relative ' + (model ? 'OBJ' : 'PNG or JPEG'));
+const formats = {
+  obj: [/\.obj$/i, 'OBJ'],
+  image: [/\.(png|jpe?g)$/i, 'PNG or JPEG'],
+  text: [/\.(ttf|otf|woff2?)$/i, 'TTF, OTF, WOFF or WOFF2 font']
+};
+
+function asset(dir, file, id, kind) {
+  const [extension, label] = formats[kind];
+  const field = id + (kind === 'text' ? '.fontFile' : '.file');
+  check(!isAbsolute(file) && extension.test(file), field + ' needs a relative ' + label);
   try {
     const full = realpathSync(resolve(dir, file));
     const rel = relative(realpathSync(dir), full);
     check(!isAbsolute(rel) && !rel.startsWith('..') && statSync(full).isFile(), 'Outside graph directory');
     return full;
   } catch (error) {
-    throw new Error(id + '.file ' + file + ' unavailable. ' + error.message);
+    throw new Error(field + ' ' + file + ' unavailable. ' + error.message);
   }
 }
 
@@ -73,7 +85,9 @@ function expand(nodes, links, output) {
         if (path.startsWith(child.id + '.')) props[path.split('.')[1]] = n.props[key];
         aliases.set(n.id + '.' + key, prefix + path);
       }
-      flat.push({ ...child, id: prefix + child.id, props });
+      const expanded = { ...child, id: prefix + child.id, props };
+      if (n.revealStyle && d.expose.reveal === child.id + '.reveal') expanded.revealStyle = n.revealStyle;
+      flat.push(expanded);
     }
     for (const link of d.links) edges.push({ from: prefix + link.from, to: prefix + link.to });
     aliases.set(n.id + '.layer', prefix + d.output);
@@ -166,6 +180,7 @@ export function build(graph, dir, frame = 0, draft = false) {
     const def = definition(node.ref, node.version);
     const props = { ...node.props };
     const op = { id, ref: node.ref, version: node.version, implementation: def.implementation, props };
+    if (node.revealStyle) op.revealStyle = node.revealStyle;
     for (const key of [...Object.keys(props), ...Object.keys(def.inputs)]) {
       const source = inputs.get(id + '.' + key);
       check(source || !def.inputs[key]?.required, 'Missing input ' + id + '.' + key);
@@ -181,8 +196,8 @@ export function build(graph, dir, frame = 0, draft = false) {
     }
     if (['camera','light'].includes(op.implementation))
       check(Math.hypot(props.x, props.y, props.z) > 0, id + ' position must differ from the origin');
-    if (['image','obj'].includes(op.implementation))
-      op.asset = asset(dir, props.file, id, op.implementation === 'obj');
+    if (['image','obj'].includes(op.implementation) || props.fontFile)
+      op.asset = asset(dir, props.fontFile || props.file, id, op.implementation);
     visiting.delete(id);
     built.set(id, op);
     return op;

@@ -63,8 +63,15 @@ export function session(state, invoke, cli, { select, change, exitFocus }) {
       try { plan = (await cli('playback', state.file)).plan; }
       catch (e) { error = e; }
     }
-    const updates = [...windows].map(([id, child]) => sync(id, child, op, tab));
-    if (!windows.has('viewer')) updates.push(playback.load(plan));
+    state.overflow = [];
+    try {
+      const viewer = windows.get('viewer');
+      const result = await (viewer ? sync('viewer', viewer, op, tab) : playback.load(plan));
+      if (Array.isArray(result)) state.overflow = result;
+    } catch (e) { error ??= e; }
+    const warning = document.querySelector('.overflow-warning');
+    if (warning) warning.hidden = !state.overflow.includes(state.selected);
+    const updates = [...windows].filter(([id]) => id !== 'viewer').map(([id, child]) => sync(id, child, op, tab));
     const results = await Promise.allSettled(updates);
     if (error) throw error;
     for (const result of results) if (result.status === 'rejected') throw result.reason;

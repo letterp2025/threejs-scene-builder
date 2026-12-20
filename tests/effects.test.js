@@ -115,3 +115,74 @@ test('image alpha, fractional edges, linear mask and opaque JPEG control', async
   const opaque = await capture(plan, true, points);
   assert.ok(opaque[0][2] < 250 && opaque[3][0] > 88);
 });
+
+test('legacy text upgrades without changing the centered black plate', async () => {
+  const title = item('title', 'NODE-text', { size: 22, text: 'Old title', font: 'serif' });
+  title.version = '1.0.0';
+  for (const key of definition(title.ref).addedInMinor) delete title.props[key];
+  const plan = build(scene(title), '.');
+  assert.equal(plan.operations[0].props.background, 'black');
+  const legacy = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 90;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.font = 'bold 22px serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Old title', 80, 45);
+    return canvas.toDataURL();
+  });
+  const original = structuredClone(plan);
+  Object.assign(original.operations[0], { implementation: 'image', asset: legacy });
+  assert.ok(await capture(plan, true) === await capture(original, true));
+});
+
+test('title layout keeps blank lines, wraps words and preserves graphemes', async () => {
+  const emoji = '\u{1f469}\u200d\u{1f680}';
+  const props = item('title', 'NODE-text', { text: 'a\u0301\n\n' + emoji, size: 15, tracking: 1 }).props;
+  const [glyphs, lines, wrapped] = await page.evaluate(async props => {
+    const { layout } = await import('/text.js');
+    const ctx = document.createElement('canvas').getContext('2d');
+    const measure = p => layout(ctx, p, p.font, { width: 160, height: 90 }, 'grapheme');
+    const title = measure(props);
+    const other = measure({ ...props, text: 'One two', wrapWidth: ctx.measureText('One ').width });
+    return [title.runs.map(run => run.text), title.lines.length, other.lines.map(line => line.text)];
+  }, props);
+  assert.deepEqual(glyphs, ['a\u0301', emoji]);
+  assert.equal(lines, 3);
+  assert.deepEqual(wrapped, ['One', 'two']);
+});
+
+test('transparent title treatments reveal, hold, exit, seek and unpack', async () => {
+  for (const [ref, unit, effect] of [['ELM-chapter-title','word','rise'], ['ELM-quotation','line','fade'],
+    ['ELM-lower-third','block','wipe'], ['ELM-highlighted-phrase','grapheme','type-on']]) {
+    const graph = scene(item('title', ref, { text: 'First line\r\nNext one', size: 16, x: 0, y: 0,
+      color: '#171717', anchor: 'center', outline: 1, fill: 'gradient', padding: 2 }),
+      item('move', 'NODE-transform', { x: 5, edges: 'transparent' }),
+      item('mix', 'NODE-composite', { backgroundColor: '#ffffff' }));
+    graph.links = [{ from:'title.layer', to:'move.source' }, { from:'move.layer', to:'mix.foreground' }];
+    graph.timeline.push(item('show', 'ANM-text-reveal', { start: 1, duration: 5, hold: 1, exit: 4, unit, effect }, 'title'));
+    const plan = playbackPlan(graph, '.');
+    const clips = [];
+    for (const frame of [0,1,3,5,6,7,10,11,3]) {
+      const sample = atFrame(plan, frame);
+      assert.deepEqual(sample.operations, build(graph, '.', frame).operations);
+      clips.push(await capture(sample, frame === 0));
+    }
+    assert.ok(clips[0] === clips[1] && clips[1] === clips[6] && clips[6] === clips[7]);
+    assert.ok(clips[3] === clips[4] && clips[4] === clips[5]);
+    assert.ok(clips[2] !== clips[0] && clips[2] !== clips[3] && clips[2] === clips[8], ref);
+    assert.deepEqual(await capture(atFrame(plan, 5), true, [[0,0],[159,89]]), [[255,255,255],[255,255,255]]);
+    unpack(graph, 'title');
+    assert.ok(clips[2] === await capture(build(graph, '.', 3), true));
+    graph.timeline[0].props.exit = 1;
+    assert.throws(() => build(graph, '.'), /two frames/);
+    Object.assign(graph.timeline[0].props, { hold: 0, exit: 0, phase: 'exit' });
+    assert.ok(clips[3] === await capture(build(graph, '.', 1), true));
+    assert.ok(clips[0] === await capture(build(graph, '.', 5)));
+    graph.nodes[0].props.fontFile = 'absent.woff2';
+    assert.throws(() => build(graph, '.'), /fontFile.*unavailable/);
+  }
+});

@@ -18,7 +18,7 @@ export async function openPage(browser, plan) {
   const page = await browser.newPage();
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],
-    ...['grain','composite','blend','filters','overlays','mesh','render'].map(name =>
+    ...['grain','composite','blend','filters','overlays','mesh','render','text','motion'].map(name =>
       ['/' + name + '.js', fileURLToPath(new URL('browser/' + name + '.js', import.meta.url))])
   ]);
   for (const op of plan.operations) if (op.asset) files.set('/assets/' + op.id, op.asset);
@@ -30,7 +30,8 @@ export async function openPage(browser, plan) {
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Scene</title>' });
     const path = files.get(url.pathname);
     if (!path) return route.abort();
-    return route.fulfill({ path, contentType: path.endsWith('.js') ? 'text/javascript' :
+    const font = path.match(/\.(ttf|otf|woff2?)$/i);
+    return route.fulfill({ path, contentType: font ? 'font/' + font[1].toLowerCase() : path.endsWith('.js') ? 'text/javascript' :
       /\.obj$/i.test(path) ? 'text/plain' : /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' });
   });
   await page.goto('https://scene.invalid/');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -516,5 +516,56 @@ test('Library offers valid fades and shows the held interval', async t => {
   await idle();
   assert.match(await page.textContent('#status'), /full.opacity/);
   assert.deepEqual(readFileSync(file), before);
+  assert.deepEqual(errors, []);
+});
+
+test('edit multiline text, load a project font and compare CLI with editor playback', async t => {
+  const font = ['C:/Windows/Fonts/arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/System/Library/Fonts/Supplemental/Arial.ttf'].find(path => existsSync(path));
+  if (!font) return t.skip('No local test font available');
+  t.diagnostic('Local font ' + font);
+  const { page, file, click, idle, command, errors } = await editor(t);
+  copyFileSync(font, join(dirname(file), 'face.ttf'));
+  cli('new', file, 'width=320', 'height=180', 'frames=10');
+  cli('add', file, 'title', 'NODE-text', 'fontFile=face.ttf', 'color=#141414');
+  cli('add', file, 'merge', 'NODE-composite', 'backgroundColor=#ffffff');
+  cli('connect', file, 'title.layer', 'merge.foreground');
+  cli('output', file, 'merge.layer');
+  await command('open');
+  await click('[data-node-id="title"]');
+  assert.ok(await page.isVisible('.overflow-warning'));
+  await page.fill('#inspector textarea', 'An opening\nTwo words');
+  await page.fill('#inspector [name=size]', '24');
+  await page.fill('#inspector [name=tracking]', '1.5');
+  await page.fill('#inspector [name=wrapWidth]', '230');
+  await page.selectOption('#inspector [name=style]', 'italic');
+  await click('#inspector .primary');
+  await idle();
+  assert.equal(await page.textContent('#status'), 'Ready');
+  assert.ok(!await page.isVisible('.overflow-warning'));
+  await click('#libraryTab');
+  await click('.entry[title^="ANM-text-reveal "]');
+  await idle();
+  await command('open');
+  await click('[data-node-id="title"]');
+  assert.equal(await page.inputValue('#inspector textarea'), 'An opening\nTwo words');
+  cli('render', file, '0', '9', 'sequence');
+  await click('#play');
+  await page.waitForFunction(() => document.querySelector('#frame').value === '9');
+  for (const frame of [9,0,5,5]) {
+    await page.locator('#frame').evaluate((input, n) => {
+      input.value = n;
+      input.dispatchEvent(new Event('input'));
+    }, frame);
+    await command('save');
+    const png = '00000' + frame + '.png';
+    const actual = readFileSync(join(dirname(file), 'frame-' + png));
+    assert.ok(actual.equals(readFileSync(join(dirname(file), 'sequence', png))), 'frame ' + frame);
+  }
+  await page.fill('#inspector [name=fontFile]', '');
+  await page.fill('#inspector textarea', 'Another title');
+  await click('#inspector .primary');
+  await idle();
+  assert.equal(cli('read', file).graph.nodes[0].props.fontFile, '');
   assert.deepEqual(errors, []);
 });

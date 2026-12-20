@@ -49,7 +49,11 @@ async function handle(action, data) {
       Object.assign(state, data.state);
       draw(data.op);
       if (data.tab && id === 'sidebar') showTab(data.tab);
-      if (playback && state.graph) await playback.load(data.plan);
+      if (playback && state.graph) {
+        const overflow = await playback.load(data.plan);
+        restore(id, data.view);
+        return overflow;
+      }
       restore(id, data.view);
       break;
     case 'select':

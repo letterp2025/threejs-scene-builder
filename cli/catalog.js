@@ -88,10 +88,11 @@ export function validateProperties(schema, props, id) {
     } else if (spec.type === 'enum') {
       check(spec.choices.includes(value), name + ' must be one of ' + spec.choices.join(', '));
     } else if (spec.type === 'string') {
-      check(typeof value === 'string' && value.trim() && !/[\r\n\0]/.test(value) && value.length <= spec.maxLength,
-        name + ' needs one line of 1 to ' + spec.maxLength + ' characters');
+      check(typeof value === 'string' && value.trim() && !value.includes('\0') &&
+        (spec.multiline || !/[\r\n]/.test(value)) && value.length <= spec.maxLength,
+        name + ' needs ' + (spec.multiline ? 'text' : 'one line') + ' of 1 to ' + spec.maxLength + ' characters');
     } else if (spec.type === 'asset') {
-      check(typeof value === 'string' && value.length, name + ' needs a file path');
+      check(typeof value === 'string' && (value.trim() || (spec.optional && value === '')), name + ' needs a file path');
     } else {
       check(['number','integer'].includes(spec.type), name + ' unsupported type ' + spec.type);
       check(Number.isFinite(value) && (spec.type !== 'integer' || Number.isInteger(value))

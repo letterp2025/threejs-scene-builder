@@ -1,0 +1,57 @@
+{
+  "id": "ELM-lower-third",
+  "kind": "element",
+  "version": "1.0.0",
+  "description": "Left aligned name and role",
+  "example": "add title ELM-lower-third",
+  "limits": "Sized for 1920 x 1080. Adjust size and position for smaller frames.",
+  "nodes": [
+    {
+      "id": "title",
+      "ref": "NODE-text",
+      "version": "1.1.0",
+      "props": {
+        "text": "Alex River\nField producer",
+        "size": 52,
+        "align": "left",
+        "anchor": "bottom-left",
+        "x": -800,
+        "y": -400,
+        "boxOpacity": 0.84,
+        "padding": 28
+      }
+    }
+  ],
+  "links": [],
+  "output": "title.layer",
+  "expose": {
+    "text": "title.text",
+    "size": "title.size",
+    "color": "title.color",
+    "font": "title.font",
+    "weight": "title.weight",
+    "x": "title.x",
+    "y": "title.y",
+    "background": "title.background",
+    "style": "title.style",
+    "align": "title.align",
+    "anchor": "title.anchor",
+    "tracking": "title.tracking",
+    "lineHeight": "title.lineHeight",
+    "wrapWidth": "title.wrapWidth",
+    "fontFile": "title.fontFile",
+    "fill": "title.fill",
+    "endColor": "title.endColor",
+    "outline": "title.outline",
+    "outlineColor": "title.outlineColor",
+    "shadowOpacity": "title.shadowOpacity",
+    "shadowColor": "title.shadowColor",
+    "shadowBlur": "title.shadowBlur",
+    "shadowX": "title.shadowX",
+    "shadowY": "title.shadowY",
+    "boxOpacity": "title.boxOpacity",
+    "boxColor": "title.boxColor",
+    "padding": "title.padding",
+    "reveal": "title.reveal"
+  }
+}

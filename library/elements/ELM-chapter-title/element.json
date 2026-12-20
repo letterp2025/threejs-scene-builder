@@ -1,0 +1,55 @@
+{
+  "id": "ELM-chapter-title",
+  "kind": "element",
+  "version": "1.0.0",
+  "description": "Two-line chapter title",
+  "example": "add title ELM-chapter-title",
+  "limits": "Sized for 1920 x 1080. Adjust size and position for smaller frames.",
+  "nodes": [
+    {
+      "id": "title",
+      "ref": "NODE-text",
+      "version": "1.1.0",
+      "props": {
+        "text": "Chapter One\nThe Arrival",
+        "font": "serif",
+        "style": "italic",
+        "weight": "normal",
+        "size": 104,
+        "lineHeight": 1.12
+      }
+    }
+  ],
+  "links": [],
+  "output": "title.layer",
+  "expose": {
+    "text": "title.text",
+    "size": "title.size",
+    "color": "title.color",
+    "font": "title.font",
+    "weight": "title.weight",
+    "x": "title.x",
+    "y": "title.y",
+    "background": "title.background",
+    "style": "title.style",
+    "align": "title.align",
+    "anchor": "title.anchor",
+    "tracking": "title.tracking",
+    "lineHeight": "title.lineHeight",
+    "wrapWidth": "title.wrapWidth",
+    "fontFile": "title.fontFile",
+    "fill": "title.fill",
+    "endColor": "title.endColor",
+    "outline": "title.outline",
+    "outlineColor": "title.outlineColor",
+    "shadowOpacity": "title.shadowOpacity",
+    "shadowColor": "title.shadowColor",
+    "shadowBlur": "title.shadowBlur",
+    "shadowX": "title.shadowX",
+    "shadowY": "title.shadowY",
+    "boxOpacity": "title.boxOpacity",
+    "boxColor": "title.boxColor",
+    "padding": "title.padding",
+    "reveal": "title.reveal"
+  }
+}

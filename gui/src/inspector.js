@@ -12,6 +12,11 @@ export function inspector(state, change) {
     return;
   }
   pane.append(el('h3', node.id), el('p', def.description), el('small', def.id + '  v' + node.version));
+  if (def.properties.text?.multiline) {
+    const warning = el('p', 'Title extends outside the frame. Check position, size and effects.', 'overflow-warning');
+    warning.hidden = !state.overflow?.includes(node.id);
+    pane.append(warning);
+  }
   pane.append(propertyForm(node.props, def.properties, pairs => change(['set',node.id,...pairs], node.id)));
   if (def.outputs?.layer && g.output !== node.id + '.layer') {
     pane.append(button('Use as output', () => change(['output',node.id + '.layer'], node.id)));

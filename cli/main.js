@@ -20,9 +20,10 @@ function assign(props, schema, pairs, id = 'settings') {
     const index = pair.indexOf('=');
     const key = pair.slice(0, index);
     const value = pair.slice(index + 1);
-    check(index > 0 && value.trim(), id + ' expected key=value, got ' + pair);
+    check(index > 0 && (value.trim() || schema[key]?.optional), id + ' expected key=value, got ' + pair);
     check(Object.hasOwn(schema, key), id + '.' + key + ' is unknown');
-    props[key] = ['number','integer'].includes(schema[key].type) ? Number(value) : value;
+    props[key] = ['number','integer'].includes(schema[key].type) ? Number(value) :
+      schema[key].multiline ? value.replace(/\r\n?/g, '\n') : value;
   }
 }
 

@@ -13,8 +13,9 @@ export function playbackPlan(graph, dir) {
       delete op.asset;
       continue;
     }
-    const type = /\.png$/i.test(op.asset) ? 'png' : 'jpeg';
-    op.asset = 'data:image/' + type + ';base64,' + readFileSync(op.asset, 'base64');
+    const type = op.implementation === 'text' ? 'font/' + op.asset.split('.').pop().toLowerCase() :
+      /\.png$/i.test(op.asset) ? 'image/png' : 'image/jpeg';
+    op.asset = 'data:' + type + ';base64,' + readFileSync(op.asset, 'base64');
   }
   plan.tracks = graph.timeline.flatMap(clip => {
     const node = graph.nodes.find(n => n.id === clip.target);

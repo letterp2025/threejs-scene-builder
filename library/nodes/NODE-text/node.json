@@ -1,10 +1,10 @@
 {
   "id": "NODE-text",
   "kind": "node",
-  "version": "1.0.0",
-  "description": "Single line title on black",
+  "version": "1.1.0",
+  "description": "Multiline titles and captions with optional local fonts",
   "example": "add item NODE-text",
-  "limits": "Font metrics depend on the host. Use Screen for a black plate.",
+  "limits": "Up to 256 characters. Paths are relative to the graph. Use Normal for transparent text.",
   "implementation": "text",
   "inputs": {},
   "outputs": {
@@ -16,9 +16,10 @@
       "type": "string",
       "default": "PRESENT",
       "unit": "characters",
-      "help": "One line of up to 256 characters",
+      "help": "Explicit line breaks and blank lines are preserved",
       "group": "Core",
-      "maxLength": 256
+      "maxLength": 256,
+      "multiline": true
     },
     "size": {
       "label": "Font size",
@@ -57,10 +58,19 @@
       "default": "bold",
       "unit": "choice",
       "help": "Font weight",
-      "group": "Advanced",
+      "group": "Core",
       "choices": [
         "bold",
-        "normal"
+        "normal",
+        "100",
+        "200",
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "800",
+        "900"
       ]
     },
     "x": {
@@ -82,6 +92,221 @@
       "group": "Core",
       "min": -16384,
       "max": 16384
+    },
+    "background": {
+      "label": "Background",
+      "type": "enum",
+      "choices": [
+        "transparent",
+        "black"
+      ],
+      "default": "transparent",
+      "group": "Core"
+    },
+    "style": {
+      "label": "Style",
+      "type": "enum",
+      "choices": [
+        "normal",
+        "italic"
+      ],
+      "default": "normal",
+      "group": "Core"
+    },
+    "align": {
+      "label": "Alignment",
+      "type": "enum",
+      "choices": [
+        "center",
+        "left",
+        "right"
+      ],
+      "default": "center",
+      "group": "Core"
+    },
+    "anchor": {
+      "label": "Anchor",
+      "type": "enum",
+      "choices": [
+        "center",
+        "top-left",
+        "top",
+        "top-right",
+        "left",
+        "right",
+        "bottom-left",
+        "bottom",
+        "bottom-right"
+      ],
+      "default": "center",
+      "group": "Core"
+    },
+    "tracking": {
+      "label": "Letter spacing",
+      "type": "number",
+      "default": 0,
+      "min": -256,
+      "max": 1024,
+      "unit": "px",
+      "group": "Core"
+    },
+    "lineHeight": {
+      "label": "Line height",
+      "type": "number",
+      "default": 1.2,
+      "min": 0.1,
+      "max": 10,
+      "unit": "ratio",
+      "group": "Core"
+    },
+    "wrapWidth": {
+      "label": "Wrap width",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 32768,
+      "unit": "px",
+      "group": "Core"
+    },
+    "fontFile": {
+      "type": "asset",
+      "label": "Local font",
+      "optional": true,
+      "default": "",
+      "unit": "path",
+      "help": "Project TTF, OTF, WOFF or WOFF2 file. Clear to use Family."
+    },
+    "fill": {
+      "label": "Fill",
+      "type": "enum",
+      "choices": [
+        "solid",
+        "gradient"
+      ],
+      "default": "solid",
+      "group": "Advanced"
+    },
+    "endColor": {
+      "label": "Gradient end",
+      "type": "color",
+      "default": "#ffcd71",
+      "group": "Advanced"
+    },
+    "outline": {
+      "label": "Outline width",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 256,
+      "unit": "px",
+      "group": "Advanced"
+    },
+    "outlineColor": {
+      "label": "Outline",
+      "type": "color",
+      "default": "#000000",
+      "group": "Advanced"
+    },
+    "shadowOpacity": {
+      "label": "Shadow opacity",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "group": "Advanced"
+    },
+    "shadowColor": {
+      "label": "Shadow",
+      "type": "color",
+      "default": "#000000",
+      "group": "Advanced"
+    },
+    "shadowBlur": {
+      "label": "Shadow blur",
+      "type": "number",
+      "default": 8,
+      "min": 0,
+      "max": 512,
+      "unit": "px",
+      "group": "Advanced"
+    },
+    "shadowX": {
+      "label": "Shadow X",
+      "type": "number",
+      "default": 2,
+      "min": -8192,
+      "max": 8192,
+      "unit": "px",
+      "group": "Advanced"
+    },
+    "shadowY": {
+      "label": "Shadow Y",
+      "type": "number",
+      "default": 4,
+      "min": -8192,
+      "max": 8192,
+      "unit": "px",
+      "group": "Advanced"
+    },
+    "boxOpacity": {
+      "label": "Box opacity",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "group": "Advanced"
+    },
+    "boxColor": {
+      "label": "Box",
+      "type": "color",
+      "default": "#101010",
+      "group": "Advanced"
+    },
+    "padding": {
+      "label": "Box padding",
+      "type": "number",
+      "default": 16,
+      "min": 0,
+      "max": 2048,
+      "unit": "px",
+      "group": "Advanced"
+    },
+    "reveal": {
+      "label": "Reveal",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "group": "Expert"
     }
-  }
+  },
+  "legacyDefaults": {
+    "background": "black"
+  },
+  "addedInMinor": [
+    "background",
+    "style",
+    "align",
+    "anchor",
+    "tracking",
+    "lineHeight",
+    "wrapWidth",
+    "fontFile",
+    "fill",
+    "endColor",
+    "outline",
+    "outlineColor",
+    "shadowOpacity",
+    "shadowColor",
+    "shadowBlur",
+    "shadowX",
+    "shadowY",
+    "boxOpacity",
+    "boxColor",
+    "padding",
+    "reveal"
+  ]
 }

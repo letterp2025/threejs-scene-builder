@@ -47,6 +47,10 @@ async function makeLayer(op, settings, ops) {
 
 export const canvas = renderer.domElement;
 
+export function overflowingTitles() {
+  return [...layers].filter(([, layer]) => layer.overflow).map(([id]) => id.split('/')[0]);
+}
+
 // Reuse GPU resources across frames, but never across graph revisions.
 export function resetLayers() {
   for (const obj of layers.values()) {

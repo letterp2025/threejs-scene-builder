@@ -41,6 +41,7 @@ export function initPlayback(state, report = () => {}) {
       showPreview(renderer.canvas);
       $('save').disabled = $('frame').disabled = false;
       $('play').disabled = plan.settings.frames < 2;
+      return renderer.overflowingTitles();
     } catch (error) {
       $('welcome').textContent = 'Preview unavailable. Check the scene and reload.';
       throw error;

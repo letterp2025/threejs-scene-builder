@@ -1,6 +1,6 @@
 import { $, el, button, items } from './ui.js';
 import { matches } from './runtime/search.js';
-import { targetIssue } from './runtime/motion.js';
+import { absolute, targetIssue } from './runtime/motion.js';
 
 function blocked(state, motion, node) {
   if (motion.kind !== 'animation' || !node) return '';
@@ -12,7 +12,7 @@ function blocked(state, motion, node) {
     if (link) return path + ' is connected to ' + link.from;
     const writer = state.graph.timeline.find(clip => clip.target === node.id &&
       state.defs.get(clip.ref).tracks.some(track => track.key === key && (
-        track.mode === 'linear-hold' || track.mode === 'envelope' || motion.id.startsWith('ANM-opacity'))));
+        track.mode === 'linear-hold' || absolute(track.mode) || motion.id.startsWith('ANM-opacity'))));
     if (writer) return writer.id + ' already writes ' + path + '. Edit or remove that clip first.';
   }
   if (motion.id === 'ANM-opacity-envelope' && !node.props.opacity) return 'Set a visible peak opacity first.';

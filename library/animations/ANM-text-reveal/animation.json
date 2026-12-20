@@ -1,0 +1,139 @@
+{
+  "id": "ANM-text-reveal",
+  "kind": "animation",
+  "version": "1.0.0",
+  "description": "Reveal a title by block, line, word or grapheme",
+  "example": "animate reveal ANM-text-reveal title unit=word effect=rise",
+  "limits": "Owns reveal for the scene. Stagger spreads start times across a fraction of the duration.",
+  "targetHint": "Select NODE-text or a title element.",
+  "fitScene": true,
+  "properties": {
+    "start": {
+      "label": "Start",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "First active frame"
+    },
+    "duration": {
+      "label": "Duration",
+      "type": "integer",
+      "default": 120,
+      "min": 2,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Active frame count within the scene"
+    },
+    "hold": {
+      "label": "Hold",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Extra frames before the exit"
+    },
+    "exit": {
+      "label": "Exit",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Fade out over two or more frames, or zero for no exit"
+    },
+    "easing": {
+      "label": "Easing",
+      "type": "enum",
+      "choices": [
+        "linear",
+        "ease-in",
+        "ease-out",
+        "ease-in-out"
+      ],
+      "default": "linear"
+    },
+    "phase": {
+      "label": "Phase",
+      "type": "enum",
+      "choices": [
+        "entrance",
+        "exit"
+      ],
+      "default": "entrance",
+      "group": "Core"
+    },
+    "unit": {
+      "label": "Unit",
+      "type": "enum",
+      "choices": [
+        "block",
+        "line",
+        "word",
+        "grapheme"
+      ],
+      "default": "word",
+      "group": "Core"
+    },
+    "effect": {
+      "label": "Effect",
+      "type": "enum",
+      "choices": [
+        "type-on",
+        "fade",
+        "rise",
+        "wipe"
+      ],
+      "default": "fade",
+      "group": "Core"
+    },
+    "direction": {
+      "label": "Wipe toward",
+      "type": "enum",
+      "choices": [
+        "right",
+        "left",
+        "up",
+        "down"
+      ],
+      "default": "right",
+      "group": "Core"
+    },
+    "order": {
+      "label": "Order",
+      "type": "enum",
+      "choices": [
+        "forward",
+        "reverse"
+      ],
+      "default": "forward",
+      "group": "Core"
+    },
+    "stagger": {
+      "label": "Stagger",
+      "type": "number",
+      "default": 0.7,
+      "min": 0,
+      "max": 0.99,
+      "unit": "ratio",
+      "group": "Core"
+    },
+    "rise": {
+      "label": "Rise distance",
+      "type": "number",
+      "default": 32,
+      "min": 0,
+      "max": 8192,
+      "unit": "px",
+      "group": "Core"
+    }
+  },
+  "tracks": [
+    {
+      "key": "reveal",
+      "mode": "reveal"
+    }
+  ]
+}

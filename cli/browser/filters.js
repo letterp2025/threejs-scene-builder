@@ -20,7 +20,10 @@ const bodies = {
   transform: `
     vec2 uv = .5 + point / (resolution * zoom);
     bool outside = any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)));
-    if (outside && !wrapEdges) result = vec3(0.);
+    if (outside && !wrapEdges) {
+      result = vec3(0.);
+      if (transparentEdges) alpha = 0.;
+    }
     else {
       vec4 pixel = sampleLayer(source, wrapEdges ? fract(uv) : uv);
       result = pixel.rgb;
@@ -73,6 +76,7 @@ export function graphic({ implementation, props: p }, { width, height }) {
     checker: { value: p.style === 'checker' },
     rectangle: { value: p.shape === 'rectangle' },
     wrapEdges: { value: p.edges === 'wrap' },
+    transparentEdges: { value: p.edges === 'transparent' },
     spacing: { value: p.spacing }, feather: { value: p.feather }, zoom: { value: 1 },
     brightness: { value: p.brightness }, contrast: { value: p.contrast }, saturation: { value: p.saturation }
   };
@@ -82,7 +86,7 @@ export function graphic({ implementation, props: p }, { width, height }) {
     uniform sampler2D source;
     uniform vec2 resolution, center, axis, extent;
     uniform vec3 base, ink;
-    uniform bool gradientFill, checker, rectangle, wrapEdges;
+    uniform bool gradientFill, checker, rectangle, wrapEdges, transparentEdges;
     uniform float spacing, feather, zoom, brightness, contrast, saturation;
     ${implementation === 'transform' ? sampleLayer : ''}
     void main() {

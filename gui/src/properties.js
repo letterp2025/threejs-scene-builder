@@ -11,7 +11,7 @@ export function propertyForm(values, schema, save) {
   for (const [key, spec] of Object.entries(schema)) {
     const value = values[key];
     const row = el('label', spec.label ?? key);
-    const input = el(spec.type === 'enum' ? 'select' : 'input');
+    const input = el(spec.multiline ? 'textarea' : spec.type === 'enum' ? 'select' : 'input');
     input.name = key;
     if (spec.type === 'enum') {
       for (const choice of spec.choices) {
@@ -19,7 +19,8 @@ export function propertyForm(values, schema, save) {
         input.append(new Option(title, choice));
       }
     } else {
-      input.type = spec.type === 'color' ? 'color' : typeof value === 'number' ? 'number' : 'text';
+      if (spec.multiline) input.rows = 3;
+      else input.type = spec.type === 'color' ? 'color' : typeof value === 'number' ? 'number' : 'text';
       if (spec.maxLength) input.maxLength = spec.maxLength;
     }
     if (input.type === 'number') {
@@ -27,7 +28,7 @@ export function propertyForm(values, schema, save) {
       if (spec.min != null) input.min = spec.min;
       if (spec.max != null) input.max = spec.max;
     }
-    input.required = true;
+    input.required = !spec.optional;
     input.value = value;
     row.title = spec.help ? spec.help + ' (' + spec.unit + ')' : spec.label;
     row.append(input);

@@ -21,18 +21,24 @@ export function ease(progress, easing) {
   return progress;
 }
 
+export function absolute(mode) {
+  return mode === 'envelope' || mode === 'reveal';
+}
+
 export function ownership(mode, props, frames) {
-  if (mode === 'envelope') return { start: 0, end: frames };
+  if (absolute(mode)) return { start: 0, end: frames };
   return { start: props.start, end: mode === 'linear-hold' ? frames : props.start + props.duration };
 }
 
 export function sample(base, props, mode, amount, channel, frame) {
   const t = frame - props.start;
-  if (mode === 'envelope') {
+  if (absolute(mode)) {
+    const peak = mode === 'reveal' ? 1 : base;
     const exitTime = t - props.duration - props.hold;
     if (props.exit && exitTime >= 0)
-      return base * (1 - ease(Math.min(1, exitTime / (props.exit - 1)), props.easing));
-    return base * ease(Math.max(0, Math.min(1, t / (props.duration - 1))), props.easing);
+      return peak * (1 - ease(Math.min(1, exitTime / (props.exit - 1)), props.easing));
+    const progress = ease(Math.max(0, Math.min(1, t / (props.duration - 1))), props.easing);
+    return peak * (props.phase === 'exit' ? 1 - progress : progress);
   }
   const strength = props[amount];
   // A progress of exactly 1 gives the same endpoint that validation checked.
@@ -53,6 +59,7 @@ export function atFrame(plan, frame) {
     const { start, end } = ownership(mode, props, plan.settings.frames);
     if (frame < start || frame >= end) continue;
     operations[index].props[key] = sample(plan.operations[index].props[key], props, mode, amount, channel, frame);
+    if (mode === 'reveal') operations[index].revealStyle = props;
   }
   return { ...plan, operations, frame, seconds: frame / plan.settings.fps };
 }

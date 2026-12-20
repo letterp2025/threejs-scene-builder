@@ -1,4 +1,6 @@
 import * as THREE from './three.js';
+import { imageLayer } from './filters.js';
+import { prepareText } from './text.js';
 
 function scatter({ count, seed }) {
   let state = seed;
@@ -13,22 +15,30 @@ function scatter({ count, seed }) {
   }));
 }
 
-export function overlay({ implementation, props: p }, { width, height }) {
+export async function overlay(op, { width, height }) {
+  const { implementation, props: p } = op;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d', { alpha: p.background === 'transparent' });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = false;
   texture.minFilter = THREE.LinearFilter;
   ctx.fillStyle = p.color;
   if (implementation === 'text') {
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = p.weight + ' ' + p.size + 'px ' + p.font;
-    ctx.fillText(p.text,width/2 + p.x,height/2 - p.y);
-    return texture;
+    const title = await prepareText(ctx, op, { width, height });
+    const layer = imageLayer(texture);
+    layer.overflow = title.overflow;
+    layer.material.addEventListener('dispose', () => title.dispose());
+    let last;
+    layer.updateFrame = (_, { reveal }) => {
+      if (last === reveal) return;
+      title.draw(reveal);
+      last = reveal;
+      texture.needsUpdate = true;
+    };
+    return layer;
   }
   const points = scatter(p);
   if (implementation === 'scratches') {
