@@ -1,10 +1,12 @@
 import { $, el, button, items } from './ui.js';
 import { matches } from './runtime/search.js';
+import { targetIssue } from './runtime/motion.js';
 
 export function catalog(state, change) {
   const list = $('catalog');
   list.replaceChildren();
   const query = $('search').value.trim().toLowerCase();
+  const selected = state.graph?.nodes.find(n => n.id === state.selected);
   for (const kind of ['element','node','animation']) {
     const entries = state.entries.filter(e => e.kind === kind && matches(e, query));
     if (!entries.length) continue;
@@ -24,10 +26,11 @@ export function catalog(state, change) {
         }
         change(args, id);
       }, 'entry ' + kind);
-      add.append(el('small', entry.description));
-      add.disabled = !state.graph || (kind === 'animation' &&
-        !state.graph.nodes.some(n => n.id === state.selected));
-      add.title = entry.id + ' • ' + (kind === 'animation' ? 'Select a target node to attach motion' : entry.limits);
+      const needsTarget = kind === 'animation' && !selected;
+      const issue = kind === 'animation' && selected && targetIssue(entry, state.defs.get(selected.ref));
+      add.append(el('small', issue || entry.description));
+      add.disabled = !state.graph || needsTarget || !!issue;
+      add.title = entry.id + ' • ' + (needsTarget ? 'Select a target node to attach motion' : issue || entry.limits);
       list.append(add);
     }
   }

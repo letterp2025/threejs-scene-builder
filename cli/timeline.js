@@ -1,6 +1,6 @@
 import { check, definition, validateProperties } from './catalog.js';
 
-import { sample } from './browser/motion.js';
+import { sample, targetIssue } from './browser/motion.js';
 
 export function evaluate(graph, frame) {
   const nodes = structuredClone(graph.nodes);
@@ -11,13 +11,17 @@ export function evaluate(graph, frame) {
     const p = clip.props;
     validateProperties(motion.properties, p, clip.id);
     check(p.start < graph.settings.frames, clip.id + '.start must fall inside the scene');
+    if (motion.fitScene) check(p.start + p.duration <= graph.settings.frames,
+      clip.id + '.start plus duration must fit within ' + graph.settings.frames + ' frames');
     const target = nodes.find(n => n.id === clip.target);
     check(target, clip.id + ' missing target ' + clip.target);
-    const schema = definition(target.ref).properties;
+    const def = definition(target.ref);
+    const issue = targetIssue(motion, def);
+    check(!issue, clip.id + ' cannot animate ' + target.id + '. ' + issue);
+    const schema = def.properties;
     const t = frame - p.start;
     motion.tracks.forEach(({ key, mode, amount }, channel) => {
       const path = target.id + '.' + key;
-      check(schema[key]?.type === 'number', clip.id + ' needs numeric target ' + path);
       check(!graph.links.some(edge => edge.to === path), path + ' already connected');
       const previous = writers.get(path) ?? [];
       check(!previous.some(other => p.start < other.start + other.duration &&

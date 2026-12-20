@@ -44,3 +44,34 @@ test('grain flicker moves the speckles independently of the mask', () => {
   assert.notDeepEqual(frame.operations, plan.operations);
   assert.equal(frame.output, 'dust/blend');
 });
+
+test('2D clips sample relative to the saved pose, including adjacent and single-frame clips', () => {
+  const graph = create();
+  graph.nodes.push(item('crop', 'NODE-transform', { x: 5, y: -10, scale: 1.5, angle: 15 }));
+  graph.output = 'crop.layer';
+  graph.timeline.push(
+    { ...item('move', 'ANM-transform-2d', {
+      start: 3, duration: 5, dx: -8, dy: 20, dScale: -0.5, dAngle: 60
+    }), target: 'crop' },
+    { ...item('single', 'ANM-transform-2d', { start: 8, duration: 1, dx: 10 }), target: 'crop' }
+  );
+  const plan = playbackPlan(graph, '.');
+  const base = graph.nodes[0].props;
+  for (const frame of [2, 3, 5, 7, 8, 9, 5, 0]) {
+    const { tracks, ...actual } = atFrame(plan, frame);
+    assert.deepEqual(actual, build(graph, '.', frame));
+    assert.deepEqual(actual.operations[0].props,
+      frame === 5 ? { ...base, x: 1, y: 0, scale: 1.25, angle: 45 } :
+      frame === 7 ? { ...base, x: -3, y: 10, scale: 1, angle: 75 } : base);
+  }
+});
+
+test('the last scale sample stays within the validated lower bound', () => {
+  const graph = create();
+  graph.nodes.push(item('crop', 'NODE-transform'));
+  graph.output = 'crop.layer';
+  graph.timeline.push({ ...item('shrink', 'ANM-transform-2d', { duration: 12, dScale: -0.999 }), target: 'crop' });
+  const end = build(graph, '.', 11);
+  assert.equal(end.operations[0].props.scale, 1 - 0.999);
+  assert.deepEqual(atFrame(playbackPlan(graph, '.'), 11).operations, end.operations);
+});

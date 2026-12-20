@@ -1,0 +1,72 @@
+{
+  "id": "ANM-transform-2d",
+  "kind": "animation",
+  "version": "1.0.0",
+  "description": "Pan, zoom and rotate a layer with a 2D transform",
+  "example": "animate push ANM-transform-2d crop dx=-48 dScale=0.12",
+  "limits": "Reserves x, y, scale and angle even for zero deltas. Restores the base pose outside the clip.",
+  "targetHint": "Connect the layer to NODE-transform.source and select the transform.",
+  "fitScene": true,
+  "properties": {
+    "start": {
+      "label": "Start",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "First active frame"
+    },
+    "duration": {
+      "label": "Duration",
+      "type": "integer",
+      "default": 120,
+      "min": 1,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Active frame count within the scene"
+    },
+    "dx": {
+      "label": "Move X",
+      "type": "number",
+      "default": 0,
+      "min": -32768,
+      "max": 32768,
+      "unit": "px",
+      "help": "Horizontal change, positive to the right"
+    },
+    "dy": {
+      "label": "Move Y",
+      "type": "number",
+      "default": 0,
+      "min": -32768,
+      "max": 32768,
+      "unit": "px",
+      "help": "Vertical change, positive upward"
+    },
+    "dScale": {
+      "label": "Scale change",
+      "type": "number",
+      "default": 0,
+      "min": -99.999,
+      "max": 99.999,
+      "unit": "ratio",
+      "help": "Amount added to the starting scale"
+    },
+    "dAngle": {
+      "label": "Angle change",
+      "type": "number",
+      "default": 0,
+      "min": -720,
+      "max": 720,
+      "unit": "degrees",
+      "help": "Relative turn, positive counterclockwise"
+    }
+  },
+  "tracks": [
+    { "key": "x", "mode": "linear", "amount": "dx" },
+    { "key": "y", "mode": "linear", "amount": "dy" },
+    { "key": "scale", "mode": "linear", "amount": "dScale" },
+    { "key": "angle", "mode": "linear", "amount": "dAngle" }
+  ]
+}

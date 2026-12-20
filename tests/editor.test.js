@@ -353,6 +353,103 @@ test('wire the mask in Inspector, export, reopen and compare to the reusable ele
   assert.deepEqual(errors, []);
 });
 
+test('2D motion survives Inspector edits, playback, reverse seeks and detached export', async t => {
+  const { page, file, click, idle, command, errors, children } = await editor(t);
+  cli('new', file, 'width=96', 'height=64', 'frames=8');
+  cli('add', file, 'grid', 'NODE-pattern', 'style=checker', 'spacing=12');
+  cli('preview', file, '0', 'grid.png');
+  cli('add', file, 'photo', 'NODE-image-file', 'file=grid.png');
+  cli('add', file, 'crop', 'NODE-transform');
+  cli('connect', file, 'photo.layer', 'crop.source');
+  cli('output', file, 'crop.layer');
+  await command('open');
+  await click('[data-node-id="photo"]');
+  await click('#libraryTab');
+  await page.fill('#search', 'transform 2d');
+  const entry = page.locator('.entry.animation');
+  assert.ok(await entry.isDisabled());
+  assert.match(await entry.textContent(), /NODE-image-file.*NODE-transform/);
+  await click('[data-node-id="crop"]');
+  await click('#libraryTab');
+  await entry.click();
+  await idle();
+  const props = { start: 2, duration: 5, dx: 8, dy: -6, dScale: 0.25, dAngle: 30 };
+  for (const [key, value] of Object.entries(props)) {
+    await page.fill('#inspector [name=' + key + ']', String(value));
+  }
+  await click('#inspector .primary');
+  await idle();
+  await command('open');
+  const bar = page.locator('.lane button');
+  assert.deepEqual(await bar.evaluate(b => [b.style.left, b.style.width]), ['25%', '62.5%']);
+  assert.match(await bar.getAttribute('title'), /crop.x, crop.y, crop.scale, crop.angle/);
+  await bar.click();
+  for (const [key, value] of Object.entries(props)) {
+    assert.equal(await page.inputValue('#inspector [name=' + key + ']'), String(value));
+  }
+
+  cli('render', file, '0', '7', 'sequence');
+  const png = frame => readFileSync(join(dirname(file), 'sequence', '00000' + frame + '.png'));
+  assert.ok(png(0).equals(png(2)) && png(0).equals(png(7)));
+  assert.ok(!png(2).equals(png(4)) && !png(4).equals(png(6)));
+  async function compare(viewer, frame) {
+    await viewer.locator('#frame').evaluate((input, frame) => {
+      input.value = frame;
+      input.dispatchEvent(new Event('input'));
+    }, frame);
+    await command('save');
+    const exported = readFileSync(join(dirname(file), 'frame-00000' + frame + '.png'));
+    assert.ok(exported.equals(png(frame)), 'CLI and editor differ at ' + frame);
+  }
+  await click('#play');
+  await page.waitForFunction(() => document.querySelector('#frame').value === '7');
+  for (const frame of [0, 2, 4, 6, 7, 4, 4]) await compare(page, frame);
+  await click('#view');
+  await page.getByRole('menuitem', { name: 'Detach Preview' }).click();
+  await idle();
+  const viewer = children.get('viewer');
+  for (const frame of [6, 4, 2]) await compare(viewer, frame);
+  page.once('dialog', dialog => dialog.accept());
+  await click('#inspector .remove');
+  await idle();
+  await command('open');
+  assert.equal(await viewer.locator('.lane button').count(), 0);
+  assert.deepEqual(cli('read', file).graph.timeline, []);
+  assert.deepEqual(errors, []);
+});
+
+test('each 2D track updates cached pixels and edge mode controls exposed areas', async t => {
+  const { page, file } = await editor(t);
+  cli('new', file, 'width=64', 'height=48', 'frames=8');
+  cli('add', file, 'grid', 'NODE-pattern', 'style=checker', 'spacing=8', 'backgroundColor=#ff0000');
+  cli('add', file, 'crop', 'NODE-transform');
+  cli('connect', file, 'grid.layer', 'crop.source');
+  cli('output', file, 'crop.layer');
+  for (const [i, delta] of ['dx=8', 'dy=4', 'dScale=0.5', 'dAngle=30'].entries()) {
+    cli('animate', file, 'move' + i, 'ANM-transform-2d', 'crop', 'start=' + 2*i, 'duration=2', delta);
+  }
+  for (const mode of ['black', 'wrap']) {
+    cli('set', file, 'crop', 'edges=' + mode);
+    const frames = await page.evaluate(async plan => {
+      const renderer = await import('./runtime/render.js');
+      const { atFrame } = await import('./runtime/motion.js');
+      renderer.resetLayers();
+      const gl = renderer.canvas.getContext('webgl2');
+      const results = [];
+      for (const frame of [0, 1, 3, 5, 7, 0]) {
+        await renderer.draw(atFrame(plan, frame));
+        const rgba = new Uint8Array(4);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        results.push({ image: renderer.canvas.toDataURL(), corner: [...rgba] });
+      }
+      return results;
+    }, cli('playback', file).plan);
+    assert.deepEqual(frames[0], frames.at(-1));
+    assert.equal(new Set(frames.map(f => f.image)).size, 5);
+    assert.deepEqual(frames[1].corner, mode === 'black' ? [0, 0, 0, 255] : [255, 0, 0, 255]);
+  }
+});
+
 test('layer blending uses linear luminance, soft boundaries and repeatable seeds', async t => {
   const { page, file } = await editor(t);
   cli('new', file, 'width=256', 'height=128');

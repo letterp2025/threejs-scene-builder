@@ -28,13 +28,19 @@ const bodies = {
   `
 };
 
-export function graphic({ implementation, props: p }, { width, height }) {
+export function updateTransform(uniforms, p) {
   const a = THREE.MathUtils.degToRad(p.angle ?? 0);
-  return plate({
+  uniforms.center.value.set(p.x ?? 0, p.y ?? 0);
+  uniforms.axis.value.set(Math.cos(a), Math.sin(a));
+  uniforms.zoom.value = p.scale ?? 1;
+}
+
+export function graphic({ implementation, props: p }, { width, height }) {
+  const uniforms = {
     source: { value: null },
     resolution: { value: new THREE.Vector2(width,height) },
-    center: { value: new THREE.Vector2(p.x,p.y) },
-    axis: { value: new THREE.Vector2(Math.cos(a),Math.sin(a)) },
+    center: { value: new THREE.Vector2() },
+    axis: { value: new THREE.Vector2() },
     extent: { value: new THREE.Vector2((p.width ?? 1)/2,(p.height ?? 1)/2) },
     base: { value: new THREE.Color(p.backgroundColor ?? p.color) },
     ink: { value: new THREE.Color(p.endColor ?? p.color) },
@@ -42,9 +48,11 @@ export function graphic({ implementation, props: p }, { width, height }) {
     checker: { value: p.style === 'checker' },
     rectangle: { value: p.shape === 'rectangle' },
     wrapEdges: { value: p.edges === 'wrap' },
-    spacing: { value: p.spacing }, feather: { value: p.feather }, zoom: { value: p.scale },
+    spacing: { value: p.spacing }, feather: { value: p.feather }, zoom: { value: 1 },
     brightness: { value: p.brightness }, contrast: { value: p.contrast }, saturation: { value: p.saturation }
-  }, /* glsl */ `
+  };
+  updateTransform(uniforms, p);
+  return plate(uniforms, /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D source;
     uniform vec2 resolution, center, axis, extent;

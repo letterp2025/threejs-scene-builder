@@ -33,3 +33,23 @@ Across all 96 final PNGs, each 4 × 4 cell was uniform, the palette contained si
 **Confirmed limit.** The animation samples integer pixels without a grid-step control. A different seed or a longer clip can break alignment. The 73-node graph also shows the cost of building silhouettes one rectangle at a time.
 
 **Next experiment.** Keep procedural shapes for editable bands and masks. Compare a prepared sprite for detailed silhouettes, testing nearest-neighbor scaling before relying on it. See the [study priorities](../../docs/TASKS/TASK-ORDER_VISUAL_SAMPLE_EXPLORATION.md#findings-and-priorities).
+
+## Pan the cloud
+
+Insert a transform between **cloud** and **afterglow** on a copy. Both cloud rectangles move together while the sky stays in place.
+
+```powershell
+$copy = 'sample-project/last-light/pan.graph.json'
+if (Test-Path -LiteralPath $copy) { throw 'Choose a fresh graph filename' }
+Copy-Item -LiteralPath 'sample-project/last-light/scene.graph.json' -Destination $copy
+node cli/main.js add $copy drift NODE-transform
+node cli/main.js connect $copy cloud.layer drift.source
+node cli/main.js disconnect $copy afterglow.foreground
+node cli/main.js connect $copy drift.layer afterglow.foreground
+node cli/main.js animate $copy pan ANM-transform-2d drift start=1 dx=24
+node cli/main.js preview $copy 2 renders/pan-step.png
+node cli/main.js preview $copy 48 renders/pan-middle.png
+node cli/main.js preview $copy 95 renders/pan-end.png
+```
+
+At frames 48 and 95 the cloud moved 12 and 24 pixels right. Both renders retained six colors. Frame 2 had eight because the fractional displacement softened the edges. Black and wrapped edges gave identical pixels at frame 95. The cloud stayed inside the frame and its black backing disappears under Lighten. The original keeps its cloud still to preserve the 4 × 4 grid.

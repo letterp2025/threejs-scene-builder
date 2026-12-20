@@ -62,6 +62,19 @@ Scrub to 119 before editing **crop** so the print faces you. Change **title** at
 
 The desktop editor played through frame 119. CLI renders showed the same progression. The image takes over as intended, but the whole illustration moves together. The boat and woman share a single image.
 
-**Confirmed limit.** The image node exposes only a file path. A separate transform supports static X, Y, scale and angle. A test on a substitute print changed the framing. Targeting **crop** with `ANM-rotate` failed validation because it needs `rotation`, while the transform exposes `angle`. Grain flicker also requires unrelated properties. Neither existing clip directly animates a flat crop.
+## Try a flat push
 
-**Proposed next test.** Compare this physical turn with a slow flat push toward the envelope using a [2D transform clip](../../docs/TASKS/TASK-ORDER_2D_TRANSFORM_ANIMATION.md). The latter remains a proposal.
+After preparing the artwork, make a sibling graph so the relative asset paths still work. Output **crop** directly to bypass the card, lighting and title. The image node exposes only a file path. Attach [2D motion](../../library/animations/README.md#pan-zoom-and-turn-a-layer) to **crop** for an in-plane move. `ANM-rotate` still targets the mesh's `rotation`.
+
+```powershell
+$copy = 'sample-project/unsent-letter/push.graph.json'
+if (Test-Path -LiteralPath $copy) { throw 'Choose a fresh graph filename' }
+Copy-Item -LiteralPath 'sample-project/unsent-letter/scene.graph.json' -Destination $copy
+node cli/main.js output $copy crop.layer
+node cli/main.js animate $copy push ANM-transform-2d crop dx=-48 dScale=0.12
+node cli/main.js preview $copy 0 renders/push-start.png
+node cli/main.js preview $copy 60 renders/push-middle.png
+node cli/main.js preview $copy 119 renders/push-end.png
+```
+
+On the original illustration, the envelope stayed near the right side as it grew. The woman's face moved left and the sun reached the right edge. Scale rose from 1.025 to 1.145 while X moved from 8 to −40 px. The print covered the frame throughout, with no black border or perspective shading. Black and wrapped edges gave identical pixels at frames 0, 60 and 119. The woman and boat still move together. The original graph keeps the card turn for its title reveal.

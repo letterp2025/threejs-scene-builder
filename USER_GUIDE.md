@@ -76,6 +76,8 @@ npm run app -- $graph
 
 The Library tab adds nodes, elements and animations. Select a graph card to edit its properties in Inspector. Project settings control resolution, frame rate and frame count. The editor saves changes back to the same graph JSON. Use **File > Reload** after changing the graph through the CLI; use one writer at a time for a graph.
 
+To animate a flat layer, add **Transform**, connect the layer to its **source** and choose **Use as output**. Frame the starting pose, select the transform and add **Transform 2d** from **Library**. Click its timeline bar to edit the interval and relative changes in **Inspector**. See [the animation guide](library/animations/README.md#pan-zoom-and-turn-a-layer) for units and limits.
+
 To save a still, pause at the desired frame and choose **File > Export PNG**. The native save dialog starts in the graph's folder and saves the current frame at the scene's full dimensions.
 
 See [Desktop Editor](gui/README.md) for workspace controls and playback behavior.

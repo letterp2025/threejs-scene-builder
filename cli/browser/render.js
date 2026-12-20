@@ -1,7 +1,7 @@
 import * as THREE from './three.js';
 import { createNoiseGrainPlane } from './grain.js';
 import { composite, noiseMask } from './composite.js';
-import { graphic, gaussian } from './filters.js';
+import { graphic, gaussian, updateTransform } from './filters.js';
 import { overlay } from './overlays.js';
 import { meshLayer } from './mesh.js';
 
@@ -146,6 +146,7 @@ export async function draw(plan) {
       u.uOpacity.value = p.opacity;
     } else if (obj?.material?.uniforms?.source) {
       const u = obj.material.uniforms;
+      if (op.implementation === 'transform') updateTransform(u, p);
       u.source.value = texture(op.source);
       if (u.horizontal) {
         const key = op.id + ':horizontal';

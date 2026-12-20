@@ -45,6 +45,7 @@ Builder 0.1.0 uses Three.js 0.170.0. Run `node cli/main.js list` for the live ma
 | [ELM-noise-grain](../library/elements/ELM-noise-grain/element.json) | `backgroundColor` color, `grainColor` color, `sampleSize` integer, `threshold` number, `opacity` number | `seed` integer, `offsetX` number, `offsetY` number | — | [graph](../cli/graph.js) |
 | [ANM-grain-flicker](../library/animations/ANM-grain-flicker/animation.json) | `start` integer, `duration` integer, `seed` integer, `interval` integer, `range` integer, `depth` number | — | — | [motion](../cli/browser/motion.js) |
 | [ANM-rotate](../library/animations/ANM-rotate/animation.json) | `start` integer, `duration` integer, `degrees` number | — | — | [motion](../cli/browser/motion.js) |
+| [ANM-transform-2d](../library/animations/ANM-transform-2d/animation.json) | `start` integer, `duration` integer, `dx` number, `dy` number, `dScale` number, `dAngle` number | — | — | [motion](../cli/browser/motion.js) and [filters](../cli/browser/filters.js) |
 
 The [shared renderer](../cli/browser/render.js) prepares resources and connects passes. An element forwards its exposed fields to child nodes as recorded in `expose`. Use **Unpack into nodes** for the other fields. A number link overrides the stored local value. Integer, color and enum fields accept local values only. Timeline clips use the [track evaluator](../cli/timeline.js).
 
@@ -70,8 +71,10 @@ The gradient and local contrast are close. The PNG has slightly more blue and le
 
 ## Verified sample combinations
 
-- [Last Light](../sample-project/last-light/README.md) combines rectangles, masks, stripes and stepped grain. All 96 PNGs retained six colors and a 4 × 4 grid with the documented settings. Grain flicker offsets use integer output pixels. They do not snap to the grain sample size.
-- [The Unsent Letter](../sample-project/unsent-letter/README.md) routes an image through a static transform into a standard material on a UV-mapped OBJ card. Attach `ANM-rotate` to the mesh for a perspective turn. The image only exposes `file`. The transform has `angle` and neither shipped clip directly animates its 2D framing.
+- [Last Light](../sample-project/last-light/README.md#pan-the-cloud) retained six colors and a 4 × 4 grid across the original 96 frames. Adding a 24 px pan between the cloud composite and Lighten moved both rectangles together. Fractional positions introduced two extra colors at frame 2. Neither linear motion nor grain offsets snap to the grid.
+- [The Unsent Letter](../sample-project/unsent-letter/README.md#try-a-flat-push) uses `ANM-rotate` on a UV-mapped OBJ card for a perspective turn. Outputting the image's transform directly with `dx=-48 dScale=0.12` enlarged the envelope without mesh lighting or black borders. The whole print moves as one layer.
+
+For [2D motion](../library/animations/README.md#pan-zoom-and-turn-a-layer), target `NODE-transform`. The image node only exposes `file`. A clip reserves X, Y, scale and angle even when a delta is zero. The transform remains opaque. Exposed areas use black fill or wrap the source, with no automatic crop.
 
 ## Limits and priorities
 
