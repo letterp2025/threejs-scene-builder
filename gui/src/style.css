@@ -126,6 +126,7 @@ input[type=color] { height:32px; padding:2px }
 .lane { position:relative; height:22px; overflow:hidden; background:#15181d }
 .lane button { position:absolute; top:0; height:100%; min-width:4px; background:#514267; border-color:#806aaa; padding:0; text-indent:7px; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .lane button[aria-pressed=true] { border-color:#d3bfff; background:#635081 }
+.lane button.held { background:repeating-linear-gradient(120deg,#312c3c 0 5px,#3b334a 5px 10px); color:#cebfdf; border-style:dashed }
 @media(max-height:740px) {
   #clips { max-height:52px }
   [role=tabpanel] { padding:12px }

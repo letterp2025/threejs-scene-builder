@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Fade an opacity control by a relative amount",
   "example": "animate fade ANM-opacity scene dOpacity=-1",
-  "limits": "Restores the starting opacity before the clip and holds the final opacity through the scene end.",
+  "limits": "Holds the final opacity through scene end. A single frame holds the starting value.",
   "targetHint": "Select a node with a numeric opacity property, such as NODE-composite.",
   "fitScene": true,
   "properties": {
@@ -37,6 +37,10 @@
     }
   },
   "tracks": [
-    { "key": "opacity", "mode": "linear-hold", "amount": "dOpacity" }
+    {
+      "key": "opacity",
+      "mode": "linear-hold",
+      "amount": "dOpacity"
+    }
   ]
 }

@@ -2,6 +2,25 @@ import { $, el, button, items } from './ui.js';
 import { matches } from './runtime/search.js';
 import { targetIssue } from './runtime/motion.js';
 
+function blocked(state, motion, node) {
+  if (motion.kind !== 'animation' || !node) return '';
+  const issue = targetIssue(motion, state.defs.get(node.ref));
+  if (issue) return issue;
+  for (const { key } of motion.tracks) {
+    const path = node.id + '.' + key;
+    const link = state.graph.links.find(edge => edge.to === path);
+    if (link) return path + ' is connected to ' + link.from;
+    const writer = state.graph.timeline.find(clip => clip.target === node.id &&
+      state.defs.get(clip.ref).tracks.some(track => track.key === key && (
+        track.mode === 'linear-hold' || track.mode === 'envelope' || motion.id.startsWith('ANM-opacity'))));
+    if (writer) return writer.id + ' already writes ' + path + '. Edit or remove that clip first.';
+  }
+  if (motion.id === 'ANM-opacity-envelope' && !node.props.opacity) return 'Set a visible peak opacity first.';
+  if (state.graph.settings.frames < motion.properties.duration.min ||
+    (motion.id === 'ANM-opacity' && state.graph.settings.frames === 1)) return 'A fade needs at least two frames.';
+  return '';
+}
+
 export function catalog(state, change) {
   const list = $('catalog');
   list.replaceChildren();
@@ -13,7 +32,7 @@ export function catalog(state, change) {
     list.append(el('h3', kind + 's'));
     for (const entry of entries) {
       const title = entry.id.split('-').slice(1).join(' ');
-      const add = button(title, () => {
+      const attach = (...options) => {
         const used = items(state).map(i => i.id);
         const prefix = title.replaceAll(' ', '-');
         let id = prefix;
@@ -24,10 +43,23 @@ export function catalog(state, change) {
           if (!path) return;
           args.push('file=' + path);
         }
-        change(args, id);
-      }, 'entry ' + kind);
+        change([...args, ...options], id);
+      };
       const needsTarget = kind === 'animation' && !selected;
-      const issue = kind === 'animation' && selected && targetIssue(entry, state.defs.get(selected.ref));
+      const issue = blocked(state, entry, selected);
+      if (entry.id === 'ANM-opacity' && selected && !issue) {
+        const base = selected.props.opacity;
+        for (const end of [1, 0]) {
+          if (base === end) continue;
+          const fade = button(end ? 'Fade in' : 'Fade out',
+            () => attach('dOpacity=' + (end - base)), 'entry animation');
+          fade.title = entry.id + ' • ' + entry.limits;
+          fade.append(el('small', 'Opacity ' + base + ' → ' + end + ', then hold'));
+          list.append(fade);
+        }
+        continue;
+      }
+      const add = button(title, () => attach(), 'entry ' + kind);
       add.append(el('small', issue || entry.description));
       add.disabled = !state.graph || needsTarget || !!issue;
       add.title = entry.id + ' • ' + (needsTarget ? 'Select a target node to attach motion' : issue || entry.limits);

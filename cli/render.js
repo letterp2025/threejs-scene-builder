@@ -14,7 +14,7 @@ export function browserPath() {
     '/usr/bin/chromium', chromium.executablePath()].find(path => existsSync(path));
 }
 
-async function openPage(browser, plan) {
+export async function openPage(browser, plan) {
   const page = await browser.newPage();
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],

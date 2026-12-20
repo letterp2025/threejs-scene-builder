@@ -1,0 +1,65 @@
+{
+  "id": "ANM-opacity-envelope",
+  "kind": "animation",
+  "version": "1.0.0",
+  "description": "Fade in to the saved opacity, hold, then optionally fade out",
+  "example": "animate title-fade ANM-opacity-envelope merge duration=10 hold=20 exit=10",
+  "limits": "Owns opacity for the whole scene. Use at least two frames per fade and zero exit to stay visible.",
+  "targetHint": "Select a node with a numeric opacity property, such as NODE-composite.",
+  "fitScene": true,
+  "properties": {
+    "start": {
+      "label": "Start",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "First active frame"
+    },
+    "duration": {
+      "label": "Entrance",
+      "type": "integer",
+      "default": 120,
+      "min": 2,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Active frame count within the scene"
+    },
+    "hold": {
+      "label": "Hold",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Extra frames before the exit"
+    },
+    "exit": {
+      "label": "Exit",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Fade out over two or more frames, or zero for no exit"
+    },
+    "easing": {
+      "label": "Easing",
+      "type": "enum",
+      "choices": [
+        "linear",
+        "ease-in",
+        "ease-out",
+        "ease-in-out"
+      ],
+      "default": "linear"
+    }
+  },
+  "tracks": [
+    {
+      "key": "opacity",
+      "mode": "envelope"
+    }
+  ]
+}

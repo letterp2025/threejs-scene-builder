@@ -22,7 +22,7 @@ const bodies = {
     bool outside = any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)));
     if (outside && !wrapEdges) result = vec3(0.);
     else {
-      vec4 pixel = texture2D(source, wrapEdges ? fract(uv) : uv);
+      vec4 pixel = sampleLayer(source, wrapEdges ? fract(uv) : uv);
       result = pixel.rgb;
       alpha = pixel.a;
     }
@@ -34,6 +34,24 @@ const bodies = {
     alpha = pixel.a;
   `
 };
+
+// Interpolate coverage and covered color together, then return straight alpha for Normal.
+const sampleLayer = /* glsl */ `
+  vec4 covered(sampler2D layer, ivec2 pos, ivec2 size) {
+    vec4 c = texelFetch(layer, clamp(pos, ivec2(0), size - 1), 0);
+    return vec4(c.rgb * c.a, c.a);
+  }
+  vec4 sampleLayer(sampler2D layer, vec2 uv) {
+    ivec2 size = textureSize(layer, 0);
+    vec2 pos = uv * vec2(size) - .5;
+    ivec2 i = ivec2(floor(pos));
+    vec2 f = fract(pos);
+    vec4 top = mix(covered(layer,i,size), covered(layer,i+ivec2(1,0),size), f.x);
+    vec4 bottom = mix(covered(layer,i+ivec2(0,1),size), covered(layer,i+ivec2(1),size), f.x);
+    vec4 c = mix(top, bottom, f.y);
+    return vec4(c.rgb / max(c.a, 1e-7), c.a);
+  }
+`;
 
 export function updateTransform(uniforms, p) {
   const a = THREE.MathUtils.degToRad(p.angle ?? 0);
@@ -66,6 +84,7 @@ export function graphic({ implementation, props: p }, { width, height }) {
     uniform vec3 base, ink;
     uniform bool gradientFill, checker, rectangle, wrapEdges;
     uniform float spacing, feather, zoom, brightness, contrast, saturation;
+    ${implementation === 'transform' ? sampleLayer : ''}
     void main() {
       vec2 point = mat2(axis.x,-axis.y,axis.y,axis.x) * (gl_FragCoord.xy - resolution*.5 - center);
       vec3 result;
@@ -82,8 +101,9 @@ export function imageLayer(texture) {
   return plate({ imageTexture: { value: texture } }, /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D imageTexture;
+    ${sampleLayer}
     void main() {
-      gl_FragColor = texture2D(imageTexture,vUv);
+      gl_FragColor = sampleLayer(imageTexture,vUv);
       #include <colorspace_fragment>
     }
   `);

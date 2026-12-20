@@ -163,7 +163,7 @@ export async function draw(plan) {
         u.source.value = pass.texture;
       }
     }
-    obj?.updateFrame?.(plan.seconds);
+    obj?.updateFrame?.(plan.seconds, p);
     if (obj?.isTexture) scene.background = obj;
     else if (obj) scene.add(obj);
     renderer.setRenderTarget(destination);

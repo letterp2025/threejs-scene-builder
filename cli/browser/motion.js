@@ -14,8 +14,26 @@ function random(seed, step, channel) {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
+export function ease(progress, easing) {
+  if (easing === 'ease-in') return progress ** 2;
+  if (easing === 'ease-out') return 1 - (1 - progress) ** 2;
+  if (easing === 'ease-in-out') return progress < .5 ? 2 * progress ** 2 : 1 - 2 * (1 - progress) ** 2;
+  return progress;
+}
+
+export function ownership(mode, props, frames) {
+  if (mode === 'envelope') return { start: 0, end: frames };
+  return { start: props.start, end: mode === 'linear-hold' ? frames : props.start + props.duration };
+}
+
 export function sample(base, props, mode, amount, channel, frame) {
   const t = frame - props.start;
+  if (mode === 'envelope') {
+    const exitTime = t - props.duration - props.hold;
+    if (props.exit && exitTime >= 0)
+      return base * (1 - ease(Math.min(1, exitTime / (props.exit - 1)), props.easing));
+    return base * ease(Math.max(0, Math.min(1, t / (props.duration - 1))), props.easing);
+  }
   const strength = props[amount];
   // A progress of exactly 1 gives the same endpoint that validation checked.
   if (mode === 'linear' || mode === 'linear-hold') {
@@ -32,7 +50,8 @@ export function sample(base, props, mode, amount, channel, frame) {
 export function atFrame(plan, frame) {
   const operations = plan.operations.map(op => ({ ...op, props: { ...op.props } }));
   for (const { index, key, props, mode, amount, channel } of plan.tracks) {
-    if (frame < props.start || (frame >= props.start + props.duration && mode !== 'linear-hold')) continue;
+    const { start, end } = ownership(mode, props, plan.settings.frames);
+    if (frame < start || frame >= end) continue;
     operations[index].props[key] = sample(plan.operations[index].props[key], props, mode, amount, channel, frame);
   }
   return { ...plan, operations, frame, seconds: frame / plan.settings.fps };

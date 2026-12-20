@@ -489,3 +489,32 @@ test('layer blending uses linear luminance, soft boundaries and repeatable seeds
   blend.background = 'white';
   assert.equal((await pixels()).min, 255);
 });
+
+test('Library offers valid fades and shows the held interval', async t => {
+  const { page, file, click, idle, command, errors } = await editor(t);
+  cli('new', file, 'frames=12', 'width=160', 'height=90');
+  for (const [id, value] of [['none', 0], ['some', .38], ['full', 1]]) {
+    cli('add', file, id, 'NODE-composite', 'opacity=' + value);
+  }
+  await command('open');
+  for (const [id, value] of [['none', 0], ['some', .38], ['full', 1]]) {
+    await click('[data-node-id="' + id + '"]');
+    await click('#libraryTab');
+    const options = page.locator('.entry[title^="ANM-opacity "]');
+    assert.equal(await options.count(), value === .38 ? 2 : 1);
+    await options.last().click();
+    await idle();
+    assert.equal(await page.inputValue('#inspector [name=dOpacity]'), String(value ? -value : 1));
+    await page.fill('#inspector [name=duration]', '5');
+    await click('#inspector .primary');
+    await idle();
+    assert.ok(await page.locator('.lane .held').last().isVisible());
+  }
+  const before = readFileSync(file);
+  await page.fill('#inspector [name=dOpacity]', '0.5');
+  await click('#inspector .primary');
+  await idle();
+  assert.match(await page.textContent('#status'), /full.opacity/);
+  assert.deepEqual(readFileSync(file), before);
+  assert.deepEqual(errors, []);
+});

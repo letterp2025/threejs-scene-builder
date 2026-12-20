@@ -44,7 +44,11 @@ function edit(graph, cmd, args) {
       if (clip) props.duration = graph.settings.frames;
       assign(props, d.properties, args.slice(clip ? 3 : 2), id);
       if (clip && !args.slice(3).some(pair => pair.startsWith('duration='))) {
-        props.duration = graph.settings.frames - props.start;
+        props.duration = graph.settings.frames - props.start - (props.hold ?? 0) - (props.exit ?? 0);
+      }
+      if (ref === 'ANM-opacity' && !args.slice(3).some(pair => pair.startsWith('dOpacity='))) {
+        const base = graph.nodes.find(n => n.id === target)?.props.opacity;
+        props.dOpacity = base ? -base : 1;
       }
       const node = { id, ref, version: d.version, props };
       if (clip) graph.timeline.push({ ...node, target });
