@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Full frame local PNG or JPEG",
   "example": "add plate NODE-image-file file=assets/bg.png",
-  "limits": "Stretches image to output dimensions.",
+  "limits": "Stretches image to output dimensions and preserves PNG alpha.",
   "implementation": "image",
   "inputs": {},
   "outputs": {

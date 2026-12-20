@@ -44,6 +44,7 @@ Builder 0.1.0 uses Three.js 0.170.0. Run `node cli/main.js list` for the live ma
 | [ELM-grain-patches](../library/elements/ELM-grain-patches/element.json) | `grainColor` color, `sampleSize` integer, `threshold` number, `opacity` number, `scale` number, `coverage` number, `softness` number | `seed` integer, `offsetX` number, `offsetY` number, `detail` number, `maskSeed` integer, `maskX` number, `maskY` number | — | [graph](../cli/graph.js) |
 | [ELM-noise-grain](../library/elements/ELM-noise-grain/element.json) | `backgroundColor` color, `grainColor` color, `sampleSize` integer, `threshold` number, `opacity` number | `seed` integer, `offsetX` number, `offsetY` number | — | [graph](../cli/graph.js) |
 | [ANM-grain-flicker](../library/animations/ANM-grain-flicker/animation.json) | `start` integer, `duration` integer, `seed` integer, `interval` integer, `range` integer, `depth` number | — | — | [motion](../cli/browser/motion.js) |
+| [ANM-opacity](../library/animations/ANM-opacity/animation.json) | `start` integer, `duration` integer, `dOpacity` number | — | — | [timeline](../cli/timeline.js) and [motion](../cli/browser/motion.js) |
 | [ANM-rotate](../library/animations/ANM-rotate/animation.json) | `start` integer, `duration` integer, `degrees` number | — | — | [motion](../cli/browser/motion.js) |
 | [ANM-transform-2d](../library/animations/ANM-transform-2d/animation.json) | `start` integer, `duration` integer, `dx` number, `dy` number, `dScale` number, `dAngle` number | — | — | [motion](../cli/browser/motion.js) and [filters](../cli/browser/filters.js) |
 
@@ -51,7 +52,7 @@ The [shared renderer](../cli/browser/render.js) prepares resources and connects 
 
 ## Compositing
 
-Use `foreground`, `background` and optional `mask` layers. Without a background layer the node uses `backgroundColor`. An empty foreground leaves the background intact. A mask scales opacity by its linear luminance. The output is opaque. Screen works well for adding white features on black, while a shape mask lets a solid foreground color show through only inside its outline.
+Use `foreground`, `background` and optional `mask` layers. Without a background layer the node uses `backgroundColor`. An empty foreground leaves the background intact. Foreground image alpha, mask brightness and `opacity` multiply to set coverage. A mask scales opacity by its linear luminance. The output is opaque. Screen works well for adding white features on black, while a shape mask lets a solid foreground color show through only inside its outline. `NODE-image-file`, `NODE-transform` and `NODE-color-adjust` preserve source alpha for this use.
 
 The [blendMode choices](../library/nodes/NODE-composite/node.json) cover the 26 Apply Modes in the [Fusion study](STUDY/THREEJS_AND_FUSION_PROCEDURAL_NODES.md#priority-decision-fusion-style-merge-modes-before-spline-editing). `linear` is the default for blending and opacity. `srgb` converts both colors for the blend and opacity calculation, then returns to linear light. Results are bounded to the display range. Dissolve selects a foreground pixel using a stable spatial threshold. Hue, saturation, color and luminosity use luminance-preserving channel adjustments. Hypotenuse uses the square root of the sum of squares, and Geometric uses the square root of the product.
 

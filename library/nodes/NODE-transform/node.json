@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Move, rotate and scale a layer",
   "example": "add item NODE-transform",
-  "limits": "Opaque full frame layer.",
+  "limits": "Preserves source alpha. Uncovered edges are black or wrapped.",
   "implementation": "transform",
   "inputs": {
     "source": {

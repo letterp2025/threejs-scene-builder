@@ -4,7 +4,7 @@
   "version": "1.1.0",
   "description": "Blend two layers through an optional mask",
   "example": "add composite NODE-composite",
-  "limits": "Opaque layers. Mask brightness is read in linear light.",
+  "limits": "Foreground alpha, mask and opacity control coverage. Output is opaque. Mask brightness is read in linear light.",
   "implementation": "composite",
   "inputs": {
     "foreground": {

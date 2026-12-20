@@ -1,7 +1,7 @@
 import * as THREE from './three.js';
 import { createNoiseGrainPlane } from './grain.js';
 import { composite, noiseMask } from './composite.js';
-import { graphic, gaussian, updateTransform } from './filters.js';
+import { graphic, gaussian, imageLayer, updateTransform } from './filters.js';
 import { overlay } from './overlays.js';
 import { meshLayer } from './mesh.js';
 
@@ -36,7 +36,7 @@ async function makeLayer(op, settings, ops) {
     case 'image': {
       const texture = await loader.loadAsync(op.asset).catch(() => { throw new Error('Cannot decode ' + p.file); });
       texture.colorSpace = THREE.SRGBColorSpace;
-      return texture;
+      return imageLayer(texture);
     }
     case 'box':
       return new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.6 }));
@@ -54,6 +54,7 @@ export function resetLayers() {
     else {
       obj.geometry.dispose();
       obj.material.uniforms?.uNoiseTexture?.value.dispose();
+      obj.material.uniforms?.imageTexture?.value.dispose();
       obj.material.dispose();
     }
   }

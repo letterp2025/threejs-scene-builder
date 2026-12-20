@@ -18,6 +18,7 @@ node cli/main.js add sample-project/demo/scene.graph.json subject NODE-mesh-box
 node cli/main.js connect sample-project/demo/scene.graph.json bg.layer subject.background
 node cli/main.js output sample-project/demo/scene.graph.json subject.layer
 node cli/main.js animate sample-project/demo/scene.graph.json turn ANM-rotate subject degrees=180
+node cli/main.js animate sample-project/demo/scene.graph.json fade ANM-opacity merge start=30 duration=60 dOpacity=-1
 node cli/main.js build sample-project/demo/scene.graph.json 45
 node cli/main.js preview sample-project/demo/scene.graph.json 45 revised.png
 node cli/main.js render sample-project/demo/scene.graph.json 0 119 frames

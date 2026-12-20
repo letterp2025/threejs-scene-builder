@@ -18,7 +18,10 @@ export function sample(base, props, mode, amount, channel, frame) {
   const t = frame - props.start;
   const strength = props[amount];
   // A progress of exactly 1 gives the same endpoint that validation checked.
-  if (mode === 'linear') return base + strength * (t / Math.max(1, props.duration - 1));
+  if (mode === 'linear' || mode === 'linear-hold') {
+    const progress = mode === 'linear-hold' ? Math.min(t, props.duration - 1) : t;
+    return base + strength * (progress / Math.max(1, props.duration - 1));
+  }
   const r = random(props.seed, Math.floor(t / props.interval), channel);
   if (mode === 'random-offset') return base + Math.round((2 * r - 1) * strength);
   if (mode === 'random-scale') return base - base * strength * r;
@@ -29,7 +32,7 @@ export function sample(base, props, mode, amount, channel, frame) {
 export function atFrame(plan, frame) {
   const operations = plan.operations.map(op => ({ ...op, props: { ...op.props } }));
   for (const { index, key, props, mode, amount, channel } of plan.tracks) {
-    if (frame < props.start || frame >= props.start + props.duration) continue;
+    if (frame < props.start || (frame >= props.start + props.duration && mode !== 'linear-hold')) continue;
     operations[index].props[key] = sample(plan.operations[index].props[key], props, mode, amount, channel, frame);
   }
   return { ...plan, operations, frame, seconds: frame / plan.settings.fps };

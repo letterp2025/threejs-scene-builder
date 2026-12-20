@@ -84,9 +84,10 @@ export function composite(op) {
 
     void main() {
       vec3 bg = hasBackground ? texture2D(uBackground, vUv).rgb : uColor;
-      vec3 fg = hasForeground ? texture2D(uForeground, vUv).rgb : bg;
+      vec4 foreground = hasForeground ? texture2D(uForeground, vUv) : vec4(bg,1.);
       float mask = hasMask ? dot(texture2D(uMask, vUv).rgb, vec3(0.2126, 0.7152, 0.0722)) : 1.0;
-      gl_FragColor = vec4(hasForeground ? blend(bg, fg, mask * uOpacity) : bg, 1.0);
+      float amount = mask * uOpacity * foreground.a;
+      gl_FragColor = vec4(hasForeground ? blend(bg, foreground.rgb, amount) : bg, 1.0);
       #include <colorspace_fragment>
     }
   `);

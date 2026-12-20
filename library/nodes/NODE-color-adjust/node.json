@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Adjust brightness, contrast and saturation",
   "example": "add item NODE-color-adjust",
-  "limits": "Opaque full frame layer.",
+  "limits": "Preserves source alpha.",
   "implementation": "adjust",
   "inputs": {
     "source": {

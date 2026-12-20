@@ -20,11 +20,18 @@ const bodies = {
   transform: `
     vec2 uv = .5 + point / (resolution * zoom);
     bool outside = any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)));
-    result = outside && !wrapEdges ? vec3(0.) : texture2D(source, wrapEdges ? fract(uv) : uv).rgb;
+    if (outside && !wrapEdges) result = vec3(0.);
+    else {
+      vec4 pixel = texture2D(source, wrapEdges ? fract(uv) : uv);
+      result = pixel.rgb;
+      alpha = pixel.a;
+    }
   `,
   adjust: `
-    vec3 c = (texture2D(source,vUv).rgb - .5) * contrast + .5 + brightness;
+    vec4 pixel = texture2D(source,vUv);
+    vec3 c = (pixel.rgb - .5) * contrast + .5 + brightness;
     result = mix(vec3(dot(c,vec3(.2126,.7152,.0722))), c, saturation);
+    alpha = pixel.a;
   `
 };
 
@@ -62,8 +69,21 @@ export function graphic({ implementation, props: p }, { width, height }) {
     void main() {
       vec2 point = mat2(axis.x,-axis.y,axis.y,axis.x) * (gl_FragCoord.xy - resolution*.5 - center);
       vec3 result;
+      float alpha = 1.;
       ${bodies[implementation]}
-      gl_FragColor = vec4(result,1.);
+      gl_FragColor = vec4(result,alpha);
+      #include <colorspace_fragment>
+    }
+  `);
+}
+
+// Render imported images through a full-frame shader so PNG alpha survives the image pass.
+export function imageLayer(texture) {
+  return plate({ imageTexture: { value: texture } }, /* glsl */ `
+    varying vec2 vUv;
+    uniform sampler2D imageTexture;
+    void main() {
+      gl_FragColor = texture2D(imageTexture,vUv);
       #include <colorspace_fragment>
     }
   `);
