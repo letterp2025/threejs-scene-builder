@@ -29,7 +29,7 @@ Use a temporary graph with a solid background and one foreground at a time. Sele
 1. **Reproduce the failures.** Use a 12-frame scene, start 2, duration 5. For scratches use 0.38 to 0 and for flakes use 1 to 0. Compare frames 1, 2, 4, 6, 7 and 11, then seek back to 4. Check both the sampled value and the pixels. A fresh render per frame alone misses the cache bug.
 2. **Repair playback and authoring.** Address the high priority findings. Check grain and exposed element opacity, including unpacking. Preserve rejection of connected, overlapping and out-of-range writes. Keep the existing one-frame start sample rule explicit. A one-frame held fade currently holds the base.
 3. **Check image coverage.** Use a synthetic PNG with transparent, half-opaque and opaque patches over contrasting colors, through transform and color adjustment. Compare Normal with a mask against foreground alpha × linear mask luminance × opacity. Inspect fractional translations for edge halos. Include opaque JPEG and previous sample output as controls.
-4. **Clarify timing and documentation.** Display hold ownership through the last frame. Specify the entrance and exit workflow with the [typography order](TASK-ORDER_TYPOGRAPHY_EFFECTS.md). Correct the walkthrough and document supported output and edge behavior.
+4. **Clarify timing and controls.** Display hold ownership through the last frame. Specify the entrance and exit workflow with the [typography order](TASK-ORDER_TYPOGRAPHY_EFFECTS.md). Fix invalid CLI defaults and errors in the implementation.
 
 ## Boundaries
 
@@ -41,7 +41,11 @@ Preserve existing linear transform timing, rotation and grain behavior. Black ed
 - [ ] Starting opacity 0, 0.38 and 1 each allow a useful valid fade from the Library. A rejected edit leaves the graph intact.
 - [ ] Held frames and conflicts are visible. One-frame behavior, ordinary clip restoration and linked controls are covered.
 - [ ] Transparent patches reveal the correct background. Opaque images, existing samples and prior motion checks still pass.
-- [ ] The corrected CLI example runs from a fresh graph. Record regression results and distinguish frontend coverage from native desktop checks.
+- [ ] Record regression results and distinguish frontend coverage from native desktop checks.
+
+## Documentation timing
+
+Keep this pass focused on implementation and regression coverage. Defer user guides, capability prose and walkthrough corrections until behavior and controls stabilize. Continue maintaining machine-readable definitions, API metadata and error messages required by the implementation.
 
 ## Related documents
 

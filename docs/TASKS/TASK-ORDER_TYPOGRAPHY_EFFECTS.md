@@ -53,7 +53,11 @@ Defer extruded 3D type, paths, arbitrary rich text markup, online font downloads
 - [ ] Explicit breaks, wrap, anchors, alignment, tracking, leading and effects survive CLI and Inspector edits, save and reopen. A missing project font gives an actionable error.
 - [ ] A two-line word reveal has stable line breaks and a fixed anchor. Accented characters and emoji stay intact. An exit leaves the background visible.
 - [ ] Check the first, middle, last and held frames, backward seeks, a repeated export and an edit after playback. Compare CLI output and desktop preview with the same loaded font.
-- [ ] Publish graph instructions for a chapter heading and lower third. Update node capabilities and animation guidance with working controls and known limits.
+- [ ] Reusable title treatments are available through the library with stable graph properties and limits.
+
+## Documentation timing
+
+Keep this pass focused on code, graph schema, editor controls and regression coverage. Defer user guides, capability tables, walkthroughs and example prose until the APIs and visual behavior are stable. Machine-readable manifests and metadata required for catalog, validation, Inspector and CLI behavior remain implementation deliverables.
 
 ## Related documents
 

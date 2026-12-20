@@ -50,9 +50,9 @@ Start with the cross dissolve and wipe. Add push and slide together to share coo
 - Treat the edit frame as the first frame of the incoming shot. Start alignment uses that frame, center alignment subtracts floor(D / 2), and end alignment ends immediately before that frame. Store resolved start and duration once. Reject out-of-scene intervals and show the allowed range.
 - Register the implementation in the catalog and wire both inputs through graph traversal, layer loading, caching and rendering. Refresh sampled progress on every draw. Preserve the source animation clocks when seeking. Avoid sampling the hidden branch at exact endpoints where practical.
 
-### 4. Integrate and document
+### 4. Integrate and refine controls
 
-Expose valid controls in the Library and Inspector. Show interval and held result on the timeline. Start with frame fields and add edge dragging with the same validation. Provide one generic two-background walkthrough with a persistent foreground and a comparison of dissolve, wipe and push.
+Expose valid controls in the Library and Inspector. Show interval and held result on the timeline. Start with frame fields and add edge dragging with the same validation. Keep the graph properties and catalog metadata sufficient for editor and CLI authoring.
 
 ## Boundaries
 
@@ -64,7 +64,11 @@ Exclude a full video editor, optical flow, audio crossfades, third-party plug-in
 - [ ] A 5-frame linear transition starting at 10 shows A at 9 and 10, the midpoint at 12 and B at 14 and 15. A one-frame cut shows B at 10. Verify odd and even alignment and reverse seeks.
 - [ ] Wipes have no residual edge at endpoints. Push has no gap or wrap. Slide leaves A fixed. A symmetric dip reaches the chosen color at its exact midpoint.
 - [ ] Invalid inputs, cycles, timing, directions, feather values and multiple writers fail before saving. Existing opacity graphs and the pixel Dissolve mode remain compatible.
-- [ ] Compare CLI stills, continuous export, desktop playback and reopened graphs at two aspect ratios. Document the results, effect cost and remaining limits.
+- [ ] Compare CLI stills, continuous export, desktop playback and reopened graphs at two aspect ratios. Record effect cost and remaining limits for the later documentation pass.
+
+## Documentation timing
+
+Keep this pass focused on reusable transition code, editor controls and regression coverage. Defer user guides, capability tables, walkthroughs and effect comparison prose until the behavior and controls stabilize. Machine-readable manifests and metadata required for catalog, validation, Inspector and CLI behavior remain implementation deliverables.
 
 ## Related documents
 
