@@ -8,16 +8,22 @@
 
 Let a scene author name meaningful parts of a graph and bring each part into focus with one click. A highlight explains how a few nodes or clips work together, so a graph is easier to read than a canvas of equally prominent cards and links.
 
-Use those named graph patterns as explicit examples for local, explainable recommendations while a user builds a scene. The editor should be able to recognize a known construction or a partial match and suggest a useful element, node, or connection. A recommendation must explain what it matched and wait for the user's action before changing the graph.
+Use a separate, repository-owned pattern catalog as explicit examples for local, explainable recommendations while a user builds a scene. The editor should recognize complete constructions and partial matches, then suggest a useful element, node, animation, or connection. A recommendation must explain what it matched and wait for the user's action before changing the graph.
 
-The graph JSON remains the source of truth for a scene's highlight groups. This is graph annotation and editor guidance; it does not change rendered pixels or scene evaluation.
+These are related but separate data:
+
+- A **project highlight** names graph entries in one project's `scene.graph.json`. It is for explaining and focusing that graph in the editor.
+- A **shared pattern** is a curated structural example in a repository-owned JSON catalog. It is for recognizing graph constructions and making recommendations across projects.
+
+A project highlight is not automatically added to the shared catalog. The catalog stores reusable structure, not a copy of a production project. Neither feature changes rendered pixels or scene evaluation.
 
 ## Current behavior
 
 - The graph JSON stores `nodes`, `links`, `timeline`, and `output`. It has no named groups or annotations.
 - The CLI's graph validation accepts only fields returned by `create()`. Adding an unknown top-level field currently makes a graph invalid.
 - The Scene graph panel displays node and animation cards, data links, animation-target links, and the output. It supports selecting a card or connection, but it has no named group picker.
-- `ELM` entries already package reusable node arrangements. The repository's sample graphs show larger hand-built constructions.
+- `ELM` entries already package reusable node arrangements with their internal links. `ANM` entries describe animation tracks; graph instances attach them to target entries. The repository's sample graphs contain larger constructions, but they are not tagged as patterns.
+- There is no shared pattern catalog or project `highlights` data in the current code. `ELM` and `ANM` definitions and sample graphs exist, but they do not yet provide an indexed source for complete or partial pattern recommendations.
 
 ## Proposed graph data
 
@@ -60,10 +66,10 @@ Older graphs without `highlights` must continue to open as graphs with no highli
 | Highlight memberships and labels for a particular scene | The owning project's `scene.graph.json` |
 | Node, element, and animation definitions and implementations | This repository's canonical `library/` and shared runtime |
 | Editor's active highlight and temporary focus state | GUI session state; do not save it to the graph |
-| Curated examples used to seed reusable pattern recommendations | Repository-owned library entries and approved `sample-project/` graphs |
+| Shared patterns used to recognize constructions and seed recommendations | Repository-owned JSON pattern catalog, derived from library definitions and explicitly curated examples |
 | Production project structure, assets, footage, and renders | VPS and the owning video project |
 
-Do not move project graphs or assets into this repository. Do not duplicate library implementations in VPS. A project's highlight records annotate its graph; they do not copy or override node definitions.
+Keep the shared pattern catalog as structural metadata, separate from executable NODE, ELM, and ANM definitions. A pattern can refer to those definitions and describe instance aliases, typed links, and animation-to-target relationships. Do not move project graphs or assets into this repository. A production highlight can inform a shared pattern only through explicit curation that removes project-specific data.
 
 ## Requirements
 
@@ -78,6 +84,9 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 - Support overlapping highlights. Only one group is active at a time; activating another replaces the current highlight, and a clear action restores the ordinary graph view.
 - Highlight controls and cards remain keyboard accessible, with visible focus and accessible names. Do not communicate membership through color alone.
 - Pattern recommendations use a local, inspectable source of known patterns. Match by stable library refs and typed link/target structure, not project-specific instance names or canvas positions. Ignore property differences unless a pattern explicitly documents them.
+- Store shared patterns as repository-owned JSON records in a dedicated pattern catalog (proposed location: `library/patterns/`). Records describe reusable graph structure; they are not executable library entries or project graphs. A record can refer to NODE, ELM, and ANM definitions, and can mark required structure for a partial match.
+- Pattern matching must account for atomic nodes, ELM instances and their internal node/link structure, and ANM instances with their target relationships. A partial pattern can match a required subset of that structure without depending on instance names or canvas layout.
+- Curate patterns explicitly from reusable library definitions and approved examples. Never make production project highlights shared automatically; promotion must remove project-specific names, values, assets, and other data that are not part of the reusable structure.
 - A recommendation states what matched and what it proposes. It never adds, removes, or reconnects entries without an explicit user action.
 - Keep pattern recognition deterministic and local. No network calls, remote learning, or automatic scanning of arbitrary project folders.
 
@@ -86,7 +95,7 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 - Do not change the renderer, scene output, pixel behavior, animation evaluation, or media export for highlighting.
 - Do not turn highlights into graph containers, collapsible groups, new node kinds, or saved canvas layouts.
 - Do not infer that adjacent nodes are a reusable pattern without an explicit known example or library definition.
-- Do not introduce a fourth library entry kind solely to hold pattern matches. Start from existing `ELM` definitions and explicitly curated graph examples; separate a new catalog design if evidence shows that is insufficient.
+- Do not make pattern records a fourth executable library entry kind. Keep the pattern catalog as separate structural metadata that references existing NODE, ELM, and ANM definitions.
 - Do not automatically rewrite a graph after a recommendation, and do not add AI or network dependencies.
 - Do not make a project graph depend on a pattern catalog to render or validate.
 
@@ -95,7 +104,7 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 1. **Data contract and compatibility.** Confirm the `highlights` record shape, member-ID rules, graph schema-version treatment, load normalization, and deletion/rename behavior. Verify older graphs remain readable and new graphs receive an empty collection.
 2. **CLI and validation.** Add commands for authoring and inspecting highlights. Validate names and membership against node and timeline IDs, preserve atomic writes, and document examples in the CLI guide.
 3. **Editor authoring and focus.** Add a Highlights picker and group editor. Support creating a group from chosen graph entries, editing its label or description, and removing it. Clicking a name highlights its members and their relationships without taking over ordinary card selection.
-4. **Pattern recognition and recommendations.** Define a normalized pattern representation from curated highlights and existing `ELM` definitions. Add local matching for complete and partial graph structures. Present the matched pattern, evidence, and a useful next action in Library or another clearly discoverable editor surface. Keep all graph changes behind an explicit user action.
+4. **Shared pattern catalog and recommendations.** Define the JSON record format and repository location for curated structural patterns. Represent stable NODE/ELM/ANM references, typed links, animation targets, and required structure for partial matches. Seed it with a small set of reviewed patterns based on existing `ELM` definitions and approved sample graphs. Add local matching for complete and partial graph structures. Present the matched pattern, evidence, and a useful next action in Library or another clearly discoverable editor surface. Keep all graph changes behind an explicit user action.
 5. **Review and documentation.** Exercise old and new graphs, overlapping groups, deleted members, animation membership, keyboard navigation, and recommendations. Update the CLI and desktop guides and document where curated recommendation examples live.
 
 ## Acceptance checks
@@ -110,6 +119,7 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 - Activating a highlight does not alter graph selection, Inspector values, graph data, preview pixels, or output. Selecting an entry after activating a highlight continues to work normally.
 - Keyboard users can reach, activate, and clear highlights and can identify highlighted membership without relying on color alone.
 - A curated complete pattern and partial pattern produce a local recommendation that names the evidence and proposed next step. Dismissing or ignoring it leaves the graph unchanged; accepting an action performs only the stated edit.
+- Shared recommendation patterns are stored as structural JSON records in the repository catalog and can describe NODE, ELM, and ANM relationships without copying project assets or whole production graphs.
 - Recommendation matching does not depend on node instance IDs, display names, or editor layout and makes no network requests.
 - Documentation explains the JSON shape, CLI authoring, editor interaction, legacy graph behavior, recommendation source, and limits.
 
@@ -117,8 +127,8 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 
 - Should the group record use `members` as proposed, or separate `nodeIds` and `animationIds`? `members` keeps one ordered list but accepts either graph-entry kind.
 - Should highlights be ordered by authored order, alphabetically, or allow user reordering? Preserve authored order for the first version unless the UI demonstrates a need for ordering controls.
-- Which curated sources seed recommendations: `ELM` definitions, highlighted patterns in repository samples, or both? Production project highlights must not become shared recommendation data unless the author explicitly promotes them.
 - Should a match recommend an existing `ELM`, a missing node/connection, or both? Keep the suggestion specific to the evidence and avoid a generic score with no actionable explanation.
+- Which small set of library definitions and approved sample constructions should seed the first catalog records? The catalog location and ownership are set above; the initial entries remain to be selected during implementation.
 - Should the authoring UI use a searchable checklist or a selection workflow on the canvas? Choose the smallest accessible workflow that supports graphs with many entries.
 
 ## Related documents
