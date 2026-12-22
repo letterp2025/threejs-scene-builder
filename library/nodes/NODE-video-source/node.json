@@ -1,0 +1,49 @@
+{
+  "id": "NODE-video-source",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Sample a local video as a timed visual layer",
+  "example": "add footage NODE-video-source file=assets/shot.mp4 startFrame=30 sourceInSeconds=2 durationFrames=90",
+  "limits": "Unit playback speed. The source contributes a transparent layer outside its project-frame interval.",
+  "implementation": "videoSource",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "file": {
+      "label": "Video file",
+      "type": "asset",
+      "default": "video.mp4",
+      "unit": "path",
+      "help": "Path relative to the graph"
+    },
+    "startFrame": {
+      "label": "Project start frame",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 999999,
+      "unit": "project frames",
+      "help": "First project frame that samples this source"
+    },
+    "sourceInSeconds": {
+      "label": "Source in point",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 86400,
+      "unit": "seconds",
+      "help": "Source presentation time sampled at the project start frame"
+    },
+    "durationFrames": {
+      "label": "Visible duration",
+      "type": "integer",
+      "default": 120,
+      "min": 1,
+      "max": 1000000,
+      "unit": "project frames",
+      "help": "Number of project frames for which this source contributes a picture"
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { realpathSync, statSync } from 'node:fs';
 import { check, defaults, definition, settings, validateProperties } from './catalog.js';
 import { evaluate } from './timeline.js';
+import { decimalRational, sourceTimeAtFrame } from './media/time.js';
 import pkg from '../package.json' with { type: 'json' };
 
 export const runtime = { builder: pkg.version, three: pkg.dependencies.three };
@@ -42,6 +43,7 @@ export function upgrade(graph) {
 const formats = {
   obj: [/\.obj$/i, 'OBJ'],
   image: [/\.(png|jpe?g)$/i, 'PNG or JPEG'],
+  video: [/\.(mp4|mov|m4v|mkv|webm|avi|mpg|mpeg)$/i, 'MP4, MOV, M4V, MKV, WebM, AVI or MPEG video'],
   text: [/\.(ttf|otf|woff2?)$/i, 'TTF, OTF, WOFF or WOFF2 font']
 };
 
@@ -202,8 +204,23 @@ export function build(graph, dir, frame = 0, draft = false) {
     }
     if (['camera','light'].includes(op.implementation))
       check(Math.hypot(props.x, props.y, props.z) > 0, id + ' position must differ from the origin');
+    if (op.implementation === 'videoSource') {
+      check(props.startFrame + props.durationFrames <= graph.settings.frames,
+        id + '.startFrame + durationFrames must fit within the project frame range');
+      const active = frame >= props.startFrame && frame < props.startFrame + props.durationFrames;
+      const projectFrameRate = decimalRational(graph.settings.fps);
+      op.sample = {
+        projectFrame: frame,
+        projectFrameRate,
+        active,
+        sourceTimeSeconds: active
+          ? sourceTimeAtFrame(props.sourceInSeconds, props.startFrame, frame, projectFrameRate)
+          : null
+      };
+    }
     if (['image','obj'].includes(op.implementation) || props.fontFile)
       op.asset = asset(dir, props.fontFile || props.file, id, op.implementation);
+    if (op.implementation === 'videoSource') op.asset = asset(dir, props.file, id, 'video');
     visiting.delete(id);
     built.set(id, op);
     return op;

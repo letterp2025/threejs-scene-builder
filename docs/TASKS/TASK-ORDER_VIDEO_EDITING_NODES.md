@@ -1,7 +1,7 @@
 # Add a first video editing workflow to the node runtime
 
 - **ID** THREEJS-VIDEO-001
-- **Status** In progress — local backend spike recorded; Tauri WebView and packaging checks remain open.
+- **Status** In progress — local media spike and phase 2 graph support recorded; Tauri WebView and packaging checks remain open.
 - **Created** 2026-12-22
 - **Priority** First video workflow. Establish a reusable media and time model before adding broad video or audio catalogs.
 
@@ -95,6 +95,14 @@ Choose the first adapters and supported input/output set based on those checks. 
 
 Add versioned node definitions and CLI graph operations for video sources and node-owned timing. Add asset checks, metadata inspection, typed connection validation and backward-compatible project loading. Keep runtime backend identifiers out of project node instances.
 
+#### Phase 2 implementation record (2026-12-22)
+
+- Added versioned `NODE-video-source` with a project-relative video file, integer project start frame, source in point in seconds and visible duration in project frames. Its active interval is half-open: `[startFrame, startFrame + durationFrames)`. When `durationFrames` is omitted on CLI add, it fills the remaining project frames.
+- Graph plans report whether the node is active at the requested frame, the rational project frame rate and a rational source time in seconds. Existing typed port checks accept its `layer` output on visual inputs and reject mismatched values. Video paths stay beneath the graph folder and use an explicit container-extension allowlist.
+- Added `inspect-media SOURCE` as a separate metadata operation. The normalized result includes video stream, frame rate, time base, dimensions, orientation, color fields, duration, container and audio presence. Its FFprobe adapter can be selected with `THREEJS_FFPROBE`; this tool selection is not saved to graph JSON.
+- Verified the command against the synthetic indexed MP4 used in the phase 1 spike. It reported H.264, 64 × 64, 30/1 average and nominal frame rate, 1/15360 time base, 30 frames, one second and no audio.
+- Added focused tests for CLI timing edits, rational frame mapping, interval boundaries, typed links and normalized media metadata. Frame decoding, preview rendering and source-range validation against decoded duration remain in later phases.
+
 ### 3. Decode and sample video frames
 
 Load sources through the selected demux/decode adapter, request the exact frame for a project sample time, convert the decoded frame through the common frame contract into a visual layer for existing transform/composite/transition nodes, and release resources when appropriate. Verify deterministic behavior under sequential playback, reverse seeks and repeated frame requests. Preserve an adapter seam so another decoder can be substituted without changing graph nodes.
@@ -126,7 +134,7 @@ Render selected frames and a frame range through the CLI, pass ordered frames an
 - [ ] A feasibility comparison records why the first backend combination was selected, including end-to-end throughput, seek behavior, platform support, frame-transfer cost, codec/container support and hardware-path availability. FFmpeg is evaluated as the suggested first candidate; no universal performance claim is assumed.
 - [ ] Export timestamps use the common project-time contract. The encoder receives ordered rendered frames and explicit timestamps; the muxer produces a finalized playable container. The render receipt identifies the adapters and versions used.
 - [ ] A project can reference a valid local video asset and reports missing, unreadable and unsupported sources before export.
-- [ ] A tested video source node can be assigned a source range, project start frame and visible duration. Its metadata and frame mapping are inspectable in the graph or CLI output.
+- [x] A tested video source node can be assigned a source range, project start frame and visible duration. Its metadata and frame mapping are inspectable in the graph or CLI output.
 - [ ] The universal playhead can scrub and play the project. At a requested frame, every timed node evaluates against the same project time.
 - [ ] At specified project frames, cuts and transition endpoints select the expected source frames. Midpoints use the expected layers. Reverse seeks and repeated requests produce the same results.
 - [ ] Overlapping video source nodes provide the expected outgoing and incoming frames through transition start, middle and end. Missing source frames fail clearly without gaps or unintended repeated frames.

@@ -13,7 +13,7 @@ Builder 0.1.0 uses Three.js 0.170.0. Run `node cli/main.js list` for the live ma
 | enum | Exact member of `choices` | Dropdown with readable labels |
 | color | Six-digit sRGB hex including # | Color picker |
 | string | One nonblank line within the length limit | Text input |
-| asset | Existing relative path beneath the graph folder, PNG/JPEG for images or OBJ for models | Path field and prompt on add |
+| asset | Existing relative path beneath the graph folder, PNG/JPEG for images, OBJ for models, or a supported video container | Path field and prompt on add |
 
 ## Supported entries
 
@@ -27,6 +27,7 @@ Builder 0.1.0 uses Three.js 0.170.0. Run `node cli/main.js list` for the live ma
 | [NODE-film-scratches](../library/nodes/NODE-film-scratches/node.json) | `count` integer, `length` number, `width` number, `color` color, `opacity` number | `angle` number, `seed` integer | — | [overlays](../cli/browser/overlays.js) |
 | [NODE-glow](../library/nodes/NODE-glow/node.json) | `radius` number, `intensity` number | `threshold` number | — | [filters](../cli/browser/filters.js) |
 | [NODE-image-file](../library/nodes/NODE-image-file/node.json) | `file` asset | — | — | [render](../cli/browser/render.js) |
+| [NODE-video-source](../library/nodes/NODE-video-source/node.json) | `file` asset, `startFrame` integer, `sourceInSeconds` number, `durationFrames` integer | — | — | [graph timing](../cli/graph.js) + [media inspection](../cli/media/inspect.js); frame decoding is pending |
 | [NODE-light-directional](../library/nodes/NODE-light-directional/node.json) | `color` color, `intensity` number, `fill` number | `x` number, `y` number, `z` number | — | [mesh](../cli/browser/mesh.js) |
 | [NODE-mask-noise](../library/nodes/NODE-mask-noise/node.json) | `scale` number, `coverage` number, `softness` number | `detail` number, `seed` integer, `offsetX` number, `offsetY` number, `stretch` number | `octaves` integer | [composite](../cli/browser/composite.js) |
 | [NODE-material-standard](../library/nodes/NODE-material-standard/node.json) | `color` color, `roughness` number | `metalness` number | — | [mesh](../cli/browser/mesh.js) |

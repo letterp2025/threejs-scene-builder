@@ -5,9 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { check, defaults, definition, search, settings } from './catalog.js';
 import { build, create, upgrade, unpack, runtime } from './graph.js';
 import { editOffset } from './browser/motion.js';
+import { inspectMedia } from './media/inspect.js';
 
 const commands = {
-  list: '', search: 'TERM', inspect: 'DEFINITION',
+  list: '', search: 'TERM', inspect: 'DEFINITION', 'inspect-media': 'SOURCE',
   new: 'FILE [width=1920 height=1080 fps=30 frames=120]', read: 'FILE',
   add: 'FILE ID DEFINITION [key=value ...]', animate: 'FILE ID ANIMATION TARGET [key=value ...]',
   set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID', unpack: 'FILE ID',
@@ -64,6 +65,8 @@ function edit(graph, cmd, args) {
       const aligned = clip && d.alignment && args.slice(3).some(pair => pair.startsWith('editFrame='));
       if (aligned) props.duration = Math.min(props.duration, graph.settings.frames);
       assignClipOrNode(props, d, args.slice(clip ? 3 : 2), id, graph.settings.frames);
+      if (!clip && ref === 'NODE-video-source' && !args.slice(2).some(pair => pair.startsWith('durationFrames=')))
+        props.durationFrames = graph.settings.frames - props.startFrame;
       if (clip && !aligned && !args.slice(3).some(pair => pair.startsWith('duration='))) {
         const available = graph.settings.frames - props.start - (props.hold ?? 0) - (props.exit ?? 0);
         props.duration = d.alignment ? Math.min(available, props.duration) : available;
@@ -134,6 +137,7 @@ async function run(cmd, ...params) {
   const [path, ...args] = params;
   if (cmd === 'inspect') return { entry: definition(path) };
   if (cmd === 'list' || cmd === 'search') return { runtime, entries: search(path) };
+  if (cmd === 'inspect-media') return { inspection: inspectMedia(resolve(path)) };
   check(/\.json$/i.test(path), 'Expected a .json graph file');
   const file = resolve(path);
   const dir = dirname(file);
