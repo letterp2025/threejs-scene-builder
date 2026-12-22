@@ -66,7 +66,7 @@ function redraw(op) {
   graphView(state, select);
   if (op !== 'settings') inspector(state, change);
   if (op === 'settings' || op === 'read') project(state, change);
-  timeline(state, select);
+  timeline(state, select, change);
 }
 
 function select(id) {
@@ -75,7 +75,7 @@ function select(id) {
     catalog(state, change);
     graphView(state, select);
     inspector(state, change);
-    timeline(state, select);
+    timeline(state, select, change);
   }
   showTab('inspector');
   editor.select(id);

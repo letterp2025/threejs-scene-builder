@@ -172,6 +172,8 @@ export function build(graph, dir, frame = 0, draft = false) {
     inputs.set(edge.to, from.id);
   }
   const visiting = new Set(), built = new Map();
+  // A draft can contain a transition while its inputs are being wired, outside the output path.
+  const incomplete = new Map();
   function visit(id) {
     if (built.has(id)) return built.get(id);
     check(!visiting.has(id), 'Cycle at ' + id);
@@ -183,9 +185,13 @@ export function build(graph, dir, frame = 0, draft = false) {
     if (node.revealStyle) op.revealStyle = node.revealStyle;
     for (const key of [...Object.keys(props), ...Object.keys(def.inputs)]) {
       const source = inputs.get(id + '.' + key);
-      check(source || !def.inputs[key]?.required, 'Missing input ' + id + '.' + key);
+      if (!source && def.inputs[key]?.required) {
+        check(draft, 'Missing input ' + id + '.' + key);
+        if (!incomplete.has(id)) incomplete.set(id, id + '.' + key);
+      }
       if (!source) continue;
       const parent = visit(source);
+      if (incomplete.has(source)) incomplete.set(id, incomplete.get(source));
       if (def.inputs[key]) op[key] = parent.id;
       else props[key] = parent.props.value;
     }
@@ -203,6 +209,8 @@ export function build(graph, dir, frame = 0, draft = false) {
     return op;
   }
   for (const n of flat) visit(n.id);
+  const outputId = output?.split('.')[0] ?? null;
+  check(!incomplete.has(outputId), 'Missing input ' + incomplete.get(outputId));
   return { frame, seconds: frame / graph.settings.fps, settings: graph.settings,
-    output: output?.split('.')[0] ?? null, operations: [...built.values()] };
+    output: outputId, operations: [...built.values()] };
 }

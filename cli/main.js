@@ -4,13 +4,14 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { check, defaults, definition, search, settings } from './catalog.js';
 import { build, create, upgrade, unpack, runtime } from './graph.js';
+import { editOffset } from './browser/motion.js';
 
 const commands = {
   list: '', search: 'TERM', inspect: 'DEFINITION',
   new: 'FILE [width=1920 height=1080 fps=30 frames=120]', read: 'FILE',
   add: 'FILE ID DEFINITION [key=value ...]', animate: 'FILE ID ANIMATION TARGET [key=value ...]',
   set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID', unpack: 'FILE ID',
-  connect: 'FILE FROM.port TO.port', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
+  connect: 'FILE FROM.port TO.port [replace]', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
   validate: 'FILE', build: 'FILE [FRAME]', preview: 'FILE [FRAME] [OUTPUT.png]',
   render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]', playback: 'FILE'
 };
@@ -25,6 +26,24 @@ function assign(props, schema, pairs, id = 'settings') {
     props[key] = ['number','integer'].includes(schema[key].type) ? Number(value) :
       schema[key].multiline ? value.replace(/\r\n?/g, '\n') : value;
   }
+}
+
+function assignClipOrNode(props, def, pairs, id, frames) {
+  if (def.id !== 'ANM-transition' || !pairs.some(pair => /^(editFrame|alignment)=/.test(pair)))
+    return assign(props, def.properties, pairs, id);
+  check(!pairs.some(pair => pair.startsWith('start=')), 'Choose start or editFrame');
+  const options = { alignment: def.alignment.default };
+  assign(options, { ...def.properties, editFrame: { type: 'integer' }, alignment: { type: 'enum' } }, pairs, id);
+  const { editFrame, alignment, ...changes } = options;
+  check(editFrame !== undefined, id + '.alignment requires editFrame');
+  Object.assign(props, changes);
+  check(Number.isInteger(props.duration) && props.duration >= 1 && props.duration <= frames,
+    id + '.duration must be an integer in [1, ' + frames + ']');
+  const offset = editOffset(props.duration, alignment);
+  const last = frames - props.duration + offset;
+  check(Number.isInteger(editFrame) && editFrame >= offset && editFrame <= last,
+    id + '.editFrame must be in [' + offset + ', ' + last + '] for ' + alignment + ' alignment');
+  props.start = editFrame - offset;
 }
 
 function edit(graph, cmd, args) {
@@ -42,10 +61,12 @@ function edit(graph, cmd, args) {
       const clip = cmd === 'animate';
       check(clip === (d.kind === 'animation'), 'Use animate for animations and add for nodes or elements');
       const props = defaults(d.properties);
-      if (clip) props.duration = graph.settings.frames;
-      assign(props, d.properties, args.slice(clip ? 3 : 2), id);
-      if (clip && !args.slice(3).some(pair => pair.startsWith('duration='))) {
-        props.duration = graph.settings.frames - props.start - (props.hold ?? 0) - (props.exit ?? 0);
+      const aligned = clip && d.alignment && args.slice(3).some(pair => pair.startsWith('editFrame='));
+      if (aligned) props.duration = Math.min(props.duration, graph.settings.frames);
+      assignClipOrNode(props, d, args.slice(clip ? 3 : 2), id, graph.settings.frames);
+      if (clip && !aligned && !args.slice(3).some(pair => pair.startsWith('duration='))) {
+        const available = graph.settings.frames - props.start - (props.hold ?? 0) - (props.exit ?? 0);
+        props.duration = d.alignment ? Math.min(available, props.duration) : available;
       }
       if (ref === 'ANM-opacity' && !args.slice(3).some(pair => pair.startsWith('dOpacity='))) {
         const base = graph.nodes.find(n => n.id === target)?.props.opacity;
@@ -55,13 +76,14 @@ function edit(graph, cmd, args) {
       if (clip) graph.timeline.push({ ...node, target });
       else {
         graph.nodes.push(node);
-        if (!graph.output && d.outputs.layer) graph.output = id + '.layer';
+        if (!graph.output && d.outputs.layer && !Object.values(d.inputs).some(port => port.required))
+          graph.output = id + '.layer';
       }
       break;
     }
     case 'set':
       check(item, 'Unknown instance ' + id);
-      assign(item.props, definition(item.ref).properties, args.slice(1), id);
+      assignClipOrNode(item.props, definition(item.ref), args.slice(1), id, graph.settings.frames);
       break;
     case 'unpack':
       unpack(graph, id);
@@ -74,6 +96,8 @@ function edit(graph, cmd, args) {
       if (graph.output?.startsWith(id + '.')) graph.output = null;
       break;
     case 'connect':
+      check(!target || target === 'replace', 'Expected replace to change an existing connection');
+      if (target === 'replace') graph.links = graph.links.filter(link => link.to !== ref);
       graph.links.push({ from: id, to: ref });
       break;
     case 'disconnect':

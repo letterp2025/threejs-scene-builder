@@ -14,7 +14,51 @@ export function setPlaying(playing) {
   $('save').disabled = playing || $('frame').disabled;
 }
 
-export function timeline(state, select) {
+function resizeHandles(lane, bar, clip, frames, change) {
+  const { start, duration } = clip.props;
+  const end = start + duration;
+  // Keep the center of even a single-frame cut available for selection.
+  lane.style.setProperty('--trim-width', 'min(7px, ' + 30 * duration / frames + '%)');
+  for (const side of ['start', 'end']) {
+    const handle = el('span', null, 'trim ' + side);
+    handle.title = 'Drag ' + side + ' of transition';
+    handle.style.left = 100 * (side === 'start' ? start : end) / frames + '%';
+    handle.onpointerdown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      const width = lane.getBoundingClientRect().width;
+      let first = start, after = end;
+      function place() {
+        bar.style.left = 100 * first / frames + '%';
+        bar.style.width = 100 * (after - first) / frames + '%';
+        handle.style.left = 100 * (side === 'start' ? first : after) / frames + '%';
+        bar.textContent = after - first + ' f';
+      }
+      handle.onpointermove = e => {
+        const delta = Math.round((e.clientX - event.clientX) * frames / width);
+        if (side === 'start') first = Math.max(0, Math.min(end - 1, start + delta));
+        else after = Math.min(frames, Math.max(start + 1, end + delta));
+        place();
+      };
+      handle.onpointerup = e => {
+        if (first !== start || after !== end)
+          change(['set',clip.id,'start=' + first,'duration=' + (after - first)], clip.id);
+        handle.releasePointerCapture(e.pointerId);
+      };
+      handle.onlostpointercapture = () => {
+        handle.onpointermove = handle.onpointerup = null;
+        first = start;
+        after = end;
+        place();
+        bar.textContent = clip.id;
+      };
+    };
+    lane.append(handle);
+  }
+}
+
+export function timeline(state, select, change) {
   const { frames, fps } = state.graph.settings;
   $('timeline').hidden = false;
   $('frame').max = frames - 1;
@@ -49,6 +93,7 @@ export function timeline(state, select) {
     bar.setAttribute('aria-pressed', String(clip.id === state.selected));
     bar.title = clip.ref + ' → ' + state.defs.get(clip.ref).tracks.map(t => clip.target + '.' + t.key).join(', ');
     lane.append(bar);
+    if (clip.ref === 'ANM-transition') resizeHandles(lane, bar, clip, frames, change);
     row.append(el('span', clip.target), lane, el('span', clip.props.duration + ' f'));
     clips.append(row);
   }

@@ -5,7 +5,7 @@ import { browserPath, openPage } from '../cli/render.js';
 import { build, create, unpack } from '../cli/graph.js';
 import { definition, defaults } from '../cli/catalog.js';
 import { playbackPlan } from '../cli/playback.js';
-import { atFrame } from '../cli/browser/motion.js';
+import { atFrame, editOffset } from '../cli/browser/motion.js';
 
 function item(id, ref, props = {}, target) {
   const def = definition(ref);
@@ -185,4 +185,119 @@ test('transparent title treatments reveal, hold, exit, seek and unpack', async (
     graph.nodes[0].props.fontFile = 'absent.woff2';
     assert.throws(() => build(graph, '.'), /fontFile.*unavailable/);
   }
+});
+
+function transitionScene(effect = 'cross-dissolve', duration = 5) {
+  const graph = scene(item('a', 'NODE-background', { color: '#ff0000' }),
+    item('b', 'NODE-background', { color: '#0000ff' }), item('edit', 'NODE-transition', { effect }));
+  graph.settings.frames = 40;
+  graph.links = [{ from: 'a.layer', to: 'edit.from' }, { from: 'b.layer', to: 'edit.to' }];
+  graph.timeline.push(item('cut', 'ANM-transition', { start: 10, duration }, 'edit'));
+  return graph;
+}
+
+test('transition ownership, exact cuts, alignment, validation and manual progress', () => {
+  const graph = transitionScene();
+  const plan = playbackPlan(graph, '.');
+  for (const [frame, value] of [[9,0],[10,0],[12,.5],[14,1],[15,1],[12,.5]]) {
+    const sample = atFrame(plan, frame);
+    assert.equal(sample.operations.at(-1).props.progress, value);
+    assert.deepEqual(sample.operations, build(graph, '.', frame).operations);
+  }
+  for (const duration of [5,6]) {
+    assert.deepEqual(['start','center','end'].map(mode => editOffset(duration, mode)), [0,Math.floor(duration / 2),duration]);
+  }
+  const clip = graph.timeline[0];
+  clip.props.duration = 1;
+  for (const frame of [9,10,11])
+    assert.equal(build(graph, '.', frame).operations.at(-1).props.progress, Number(frame >= 10));
+  graph.timeline.push(item('other','ANM-transition',{ start: 20, duration: 2 },'edit'));
+  assert.throws(() => build(graph, '.'), /Overlapping clips/);
+  graph.timeline.pop();
+  clip.props.duration = 31;
+  assert.throws(() => build(graph, '.'), /fit within/);
+  clip.props.duration = 5;
+  graph.nodes.push(item('num','NODE-value-number'));
+  graph.links.push({ from: 'num.value', to: 'edit.progress' });
+  assert.throws(() => build(graph, '.'), /already connected/);
+  graph.links.pop();
+  graph.nodes.pop();
+  graph.timeline.pop();
+  const props = graph.nodes.at(-1).props;
+  props.progress = .42;
+  assert.equal(build(graph, '.', 15).operations.at(-1).props.progress, .42);
+  for (const [key, value] of [['direction','around'],['progress',2],['feather',-1]]) {
+    const old = props[key];
+    props[key] = value;
+    assert.throws(() => build(graph, '.'), new RegExp('edit.' + key));
+    props[key] = old;
+  }
+  graph.links.pop();
+  assert.throws(() => build(graph, '.'), /Missing input edit.to/);
+  graph.links.push({ from: 'edit.layer', to: 'edit.to' });
+  assert.throws(() => build(graph, '.'), /Cycle/);
+});
+
+test('linear dissolve agrees with animated Normal at 25 fps', async () => {
+  for (const duration of [6,12,25]) {
+    const graph = transitionScene('cross-dissolve', duration);
+    const normal = structuredClone(graph);
+    normal.nodes[2] = item('edit','NODE-composite',{ opacity: 0 });
+    normal.links[0].to = 'edit.background';
+    normal.links[1].to = 'edit.foreground';
+    normal.timeline[0] = item('fade','ANM-opacity',{ start: 10, duration, dOpacity: 1 },'edit');
+    const frames = [9,10,10 + Math.floor(duration/2),9 + duration,10 + duration];
+    const images = [];
+    for (const f of frames) images.push(await capture(build(graph, '.', f), f === 9));
+    for (const [i, f] of frames.entries())
+      assert.ok(images[i] === await capture(build(normal, '.', f), f === 9), 'frame ' + f);
+  }
+});
+
+test('transition endpoints, directions, feather, midpoint, seeks and frame cost', async t => {
+  const red = [255,0,0], blue = [0,0,255];
+  for (const effect of definition('NODE-transition').properties.effect.choices) {
+    const graph = transitionScene(effect);
+    const p = graph.nodes[2].props;
+    p.color = '#00ff00';
+    p.feather = 8;
+    const probes = [[0,0],[159,89],[79,45],[80,45]];
+    const plan = playbackPlan(graph, '.');
+    const pixels = (frame, reset = false) => capture(atFrame(plan, frame), reset, probes);
+    assert.deepEqual(await pixels(10,true), probes.map(() => red));
+    const start = performance.now();
+    const mid = await pixels(12);
+    assert.deepEqual(await pixels(14), probes.map(() => blue));
+    assert.deepEqual(await pixels(12), mid);
+    t.diagnostic(effect + ' at 160x90, average ms including PNG encode, decode and IPC ' +
+      ((performance.now() - start) / 3).toFixed(1));
+    if (effect === 'dip-to-color') assert.deepEqual(mid[0], [0,255,0]);
+    else if (effect === 'cross-dissolve') assert.ok(Math.abs(mid[0][0] - 188) <= 1 && mid[0][0] === mid[0][2]);
+    else {
+      assert.deepEqual(mid.slice(0,2), [blue,red]);
+      if (effect === 'push') assert.deepEqual(mid.slice(2), [blue,red]);
+      else assert.ok(mid[2][0] && mid[2][2]);
+      for (const direction of ['left','right','up','down']) {
+        p.direction = direction;
+        const first = ['right','down'].includes(direction) ? blue : red;
+        const last = first === red ? blue : red;
+        const result = await capture(build(graph, '.', 12), true, probes);
+        assert.deepEqual(result.slice(0,2), [first,last]);
+      }
+    }
+  }
+});
+
+test('push displaces both shots and slide leaves the outgoing shot fixed', async () => {
+  const graph = transitionScene('slide-over');
+  graph.nodes[0].props.style = 'gradient';
+  graph.nodes[0].props.endColor = '#00ff00';
+  const probes = [[40,45],[120,45]];
+  const original = await capture(build(graph, '.', 9), true, probes);
+  const slide = await capture(build(graph, '.', 12), false, probes);
+  graph.nodes[2].props.effect = 'push';
+  const push = await capture(build(graph, '.', 12), true, probes);
+  assert.deepEqual(slide[1], original[1]);
+  assert.deepEqual(push[1], original[0]);
+  assert.notDeepEqual(push[1], slide[1]);
 });

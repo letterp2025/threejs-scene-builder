@@ -1,5 +1,6 @@
 import { $, el, button, items } from './ui.js';
 import { propertyForm } from './properties.js';
+import { editOffset } from './runtime/motion.js';
 
 export function inspector(state, change) {
   const pane = $('inspector');
@@ -17,7 +18,21 @@ export function inspector(state, change) {
     warning.hidden = !state.overflow?.includes(node.id);
     pane.append(warning);
   }
-  pane.append(propertyForm(node.props, def.properties, pairs => change(['set',node.id,...pairs], node.id)));
+  const form = propertyForm(node.props, def.properties, pairs => change(['set',node.id,...pairs], node.id));
+  if (def.alignment) alignmentControls(form, g.settings.frames, def.alignment.choices);
+  if (node.ref === 'NODE-transition') {
+    const writer = g.timeline.find(clip => clip.target === node.id)?.id ??
+      g.links.find(link => link.to === node.id + '.progress')?.from;
+    if (writer) {
+      form.elements.progress.disabled = true;
+      form.elements.progress.parentNode.after(el('small', 'Progress controlled by ' + writer));
+    }
+    const presets = el('div', null, 'dip-presets');
+    for (const [name, color] of [['Black','#000000'],['White','#ffffff']])
+      presets.append(button(name, () => { form.elements.color.value = color; }));
+    form.elements.color.parentNode.append(presets);
+  }
+  pane.append(form);
   if (def.outputs?.layer && g.output !== node.id + '.layer') {
     pane.append(button('Use as output', () => change(['output',node.id + '.layer'], node.id)));
   }
@@ -35,12 +50,13 @@ export function inspector(state, change) {
     for (const source of g.nodes.filter(n => n.id !== node.id)) {
       for (const [port,t] of Object.entries(state.defs.get(source.ref).outputs)) {
         const name = source.id + '.' + port;
-        if (t === type && (!edge || edge.from === name)) picker.append(new Option(name,name));
+        if (t === type && (!edge || def.inputs?.[key]?.required || edge.from === name)) picker.append(new Option(name,name));
       }
     }
     if (picker.length === 1) continue;
     picker.value = edge?.from ?? '';
-    picker.onchange = () => change(edge ? ['disconnect',to] : ['connect',picker.value,to], node.id);
+    picker.onchange = () => change(!picker.value ? ['disconnect',to] :
+      ['connect',picker.value,to,...(edge ? ['replace'] : [])], node.id);
     const row = el('label', key + ' input');
     row.append(picker);
     if (type === 'number') {
@@ -58,4 +74,36 @@ export function inspector(state, change) {
   pane.append(button('Remove ' + node.id, () => {
     if (window.confirm('Remove ' + node.id + ' and its links and attached clips?')) change(['remove',node.id], null);
   }, 'remove'));
+}
+
+function alignmentControls(form, frames, choices) {
+  const { start, duration } = form.elements;
+  const mode = el('select');
+  for (const value of choices) mode.append(new Option(value, value));
+  const edit = el('input');
+  edit.type = 'number';
+  edit.step = 1;
+  edit.required = true;
+  const offset = () => editOffset(duration.valueAsNumber, mode.value);
+  const sync = () => {
+    if (!duration.validity.valid) return;
+    start.max = Math.max(0, frames - duration.valueAsNumber);
+    edit.min = offset();
+    edit.max = Number(start.max) + offset();
+    edit.value = start.valueAsNumber + offset();
+  };
+  duration.max = frames;
+  edit.oninput = () => { start.value = edit.valueAsNumber - offset(); };
+  mode.onchange = duration.oninput = () => {
+    if (!duration.validity.valid) return;
+    start.value = edit.valueAsNumber - offset();
+    sync();
+  };
+  start.oninput = sync;
+  const label = el('label', 'Edit frame');
+  label.append(edit);
+  const align = el('label', 'Align to edit');
+  align.append(mode);
+  duration.parentNode.after(label, align);
+  sync();
 }

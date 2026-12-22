@@ -32,7 +32,7 @@ for (const kind of ['node', 'element', 'animation']) {
     if (kind === 'node') {
       check(['number','grain','box','image','noiseMask','composite','background','pattern','shape',
         'text','scratches','flakes','transform','adjust','blur','glow','primitive','obj','camera',
-        'light','material'].includes(entry.implementation),
+        'light','material','transition'].includes(entry.implementation),
         'Unsupported implementation for ' + entry.id);
     }
     if (kind === 'element') {

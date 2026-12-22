@@ -4,6 +4,7 @@ import { composite, noiseMask } from './composite.js';
 import { graphic, gaussian, imageLayer, updateTransform } from './filters.js';
 import { overlay } from './overlays.js';
 import { meshLayer } from './mesh.js';
+import { transition } from './transition.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
@@ -31,6 +32,8 @@ async function makeLayer(op, settings, ops) {
       return noiseMask(p);
     case 'composite':
       return composite(op);
+    case 'transition':
+      return transition(p, settings);
     case 'grain':
       return createNoiseGrainPlane(THREE, { ...settings, ...p });
     case 'image': {
@@ -85,7 +88,7 @@ export async function draw(plan) {
     if (!id || layers.has(id)) continue;
     const op = ops.get(id);
     layers.set(id, await makeLayer(op, plan.settings, ops));
-    pending.push(op.background, op.foreground, op.mask, op.source, ops.get(op.material)?.texture);
+    pending.push(op.background, op.foreground, op.mask, op.source, op.from, op.to, ops.get(op.material)?.texture);
   }
 
   const rendered = new Set();
@@ -143,6 +146,11 @@ export async function draw(plan) {
       u.uOpacity.value = p.opacity;
       u.uThreshold.value = p.threshold;
       u.uOffset.value.set(p.offsetX / width, p.offsetY / height);
+    } else if (op?.implementation === 'transition') {
+      const u = obj.material.uniforms;
+      u.progress.value = p.progress;
+      u.outgoing.value = p.progress < 1 ? texture(op.from) : null;
+      u.incoming.value = p.progress > 0 ? texture(op.to) : null;
     } else if (op?.implementation === 'composite') {
       const u = obj.material.uniforms;
       u.uBackground.value = texture(op.background);

@@ -1,0 +1,51 @@
+{
+  "id": "ANM-transition",
+  "kind": "animation",
+  "version": "1.0.0",
+  "description": "Time a transition between two layers",
+  "example": "animate change ANM-transition edit start=10 duration=5",
+  "limits": "Owns progress through the scene. Duration 1 switches immediately. Use start or editFrame with alignment.",
+  "alignment": {
+    "choices": ["start", "center", "end"],
+    "default": "center"
+  },
+  "targetHint": "Select a transition node.",
+  "fitScene": true,
+  "properties": {
+    "start": {
+      "label": "Start",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "First active frame"
+    },
+    "duration": {
+      "label": "Duration",
+      "type": "integer",
+      "default": 12,
+      "min": 1,
+      "max": 1000000,
+      "unit": "frames",
+      "help": "Active frame count within the scene"
+    },
+    "easing": {
+      "label": "Easing",
+      "type": "enum",
+      "choices": [
+        "linear",
+        "ease-in",
+        "ease-out",
+        "ease-in-out"
+      ],
+      "default": "linear"
+    }
+  },
+  "tracks": [
+    {
+      "key": "progress",
+      "mode": "transition"
+    }
+  ]
+}

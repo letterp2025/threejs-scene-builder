@@ -18,7 +18,7 @@ export async function openPage(browser, plan) {
   const page = await browser.newPage();
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],
-    ...['grain','composite','blend','filters','overlays','mesh','render','text','motion'].map(name =>
+    ...['grain','composite','blend','filters','overlays','mesh','render','text','motion','transition'].map(name =>
       ['/' + name + '.js', fileURLToPath(new URL('browser/' + name + '.js', import.meta.url))])
   ]);
   for (const op of plan.operations) if (op.asset) files.set('/assets/' + op.id, op.asset);

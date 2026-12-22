@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { definition } from './catalog.js';
+import { check, definition } from './catalog.js';
 import { build } from './graph.js';
 
 // Validate the entire timeline once. Send one base plan plus bindings, independent of duration.
 export function playbackPlan(graph, dir) {
-  build(graph, dir, 0);
-  const plan = build({ ...graph, timeline: [] }, dir, 0);
+  // Let the editor preview a complete output while another transition is being connected.
+  check(graph.output, 'Choose an output with output FILE instance.layer');
+  build(graph, dir, 0, true);
+  const plan = build({ ...graph, timeline: [] }, dir, 0, true);
   for (const op of plan.operations) {
     if (!op.asset) continue;
     if (op.implementation === 'obj') {

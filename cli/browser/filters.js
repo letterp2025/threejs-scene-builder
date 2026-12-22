@@ -39,7 +39,7 @@ const bodies = {
 };
 
 // Interpolate coverage and covered color together, then return straight alpha for Normal.
-const sampleLayer = /* glsl */ `
+export const sampleLayer = /* glsl */ `
   vec4 covered(sampler2D layer, ivec2 pos, ivec2 size) {
     vec4 c = texelFetch(layer, clamp(pos, ivec2(0), size - 1), 0);
     return vec4(c.rgb * c.a, c.a);

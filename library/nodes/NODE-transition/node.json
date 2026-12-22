@@ -1,0 +1,99 @@
+{
+  "id": "NODE-transition",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Cross dissolve, wipe, push, slide over or dip to color",
+  "example": "add edit NODE-transition effect=wipe",
+  "limits": "Connect both layers before using the output. Transparent areas flatten over the matte.",
+  "implementation": "transition",
+  "inputs": {
+    "from": {
+      "type": "layer",
+      "required": true,
+      "fallback": "Choose layer"
+    },
+    "to": {
+      "type": "layer",
+      "required": true,
+      "fallback": "Choose layer"
+    }
+  },
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "effect": {
+      "label": "Effect",
+      "type": "enum",
+      "choices": [
+        "cross-dissolve",
+        "wipe",
+        "push",
+        "slide-over",
+        "dip-to-color"
+      ],
+      "default": "cross-dissolve",
+      "group": "Core"
+    },
+    "progress": {
+      "label": "Progress",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "unit": "ratio",
+      "group": "Core"
+    },
+    "direction": {
+      "label": "Direction",
+      "type": "enum",
+      "choices": [
+        "right",
+        "left",
+        "up",
+        "down"
+      ],
+      "default": "right",
+      "group": "Core",
+      "when": {
+        "effect": [
+          "wipe",
+          "push",
+          "slide-over"
+        ]
+      }
+    },
+    "feather": {
+      "label": "Feather",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 8192,
+      "unit": "px",
+      "group": "Core",
+      "when": {
+        "effect": [
+          "wipe",
+          "slide-over"
+        ]
+      }
+    },
+    "color": {
+      "label": "Dip color",
+      "type": "color",
+      "default": "#000000",
+      "group": "Core",
+      "when": {
+        "effect": [
+          "dip-to-color"
+        ]
+      }
+    },
+    "matte": {
+      "label": "Matte",
+      "type": "color",
+      "default": "#000000",
+      "group": "Advanced"
+    }
+  }
+}

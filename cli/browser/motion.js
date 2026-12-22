@@ -22,7 +22,14 @@ export function ease(progress, easing) {
 }
 
 export function absolute(mode) {
-  return mode === 'envelope' || mode === 'reveal';
+  return mode === 'envelope' || mode === 'reveal' || mode === 'transition';
+}
+
+export function editOffset(duration, alignment) {
+  if (alignment === 'start') return 0;
+  if (alignment === 'center') return Math.floor(duration / 2);
+  if (alignment === 'end') return duration;
+  throw new Error('Alignment must be start, center or end');
 }
 
 export function ownership(mode, props, frames) {
@@ -32,6 +39,11 @@ export function ownership(mode, props, frames) {
 
 export function sample(base, props, mode, amount, channel, frame) {
   const t = frame - props.start;
+  if (mode === 'transition') {
+    if (t < 0) return 0;
+    if (t >= props.duration - 1) return 1;
+    return ease(t / (props.duration - 1), props.easing);
+  }
   if (absolute(mode)) {
     const peak = mode === 'reveal' ? 1 : base;
     const exitTime = t - props.duration - props.hold;

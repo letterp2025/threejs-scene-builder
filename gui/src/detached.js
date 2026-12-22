@@ -39,7 +39,7 @@ function draw(op) {
   else if (state.graph) {
     const { width, height } = state.graph.settings;
     $('resolution').textContent = width + ' × ' + height;
-    timeline(state, select);
+    timeline(state, select, change);
   }
 }
 

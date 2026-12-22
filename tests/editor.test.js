@@ -569,3 +569,71 @@ test('edit multiline text, load a project font and compare CLI with editor playb
   assert.equal(cli('read', file).graph.nodes[0].props.fontFile, '');
   assert.deepEqual(errors, []);
 });
+
+test('transition edits retain inputs and title across timeline trimming and two aspect ratios', async t => {
+  const { page, file, click, idle, command, errors } = await editor(t);
+  cli('new', file, 'width=160', 'height=90', 'frames=9', 'fps=25');
+  cli('add', file, 'a', 'NODE-background', 'color=#ff0000');
+  cli('add', file, 'b', 'NODE-background', 'color=#0000ff');
+  cli('add', file, 'edit', 'NODE-transition', 'progress=0.25');
+  cli('connect', file, 'a.layer', 'edit.from');
+  cli('connect', file, 'b.layer', 'edit.to');
+  cli('add', file, 'title', 'NODE-text', 'text=Title', 'size=18');
+  cli('add', file, 'mix', 'NODE-composite');
+  cli('connect', file, 'title.layer', 'mix.foreground');
+  cli('connect', file, 'edit.layer', 'mix.background');
+  cli('output', file, 'mix.layer');
+  cli('animate', file, 'cut', 'ANM-transition', 'edit', 'alignment=end', 'editFrame=8', 'duration=4');
+  assert.equal(cli('read', file).graph.timeline[0].props.start, 4);
+  const before = cli('set', file, 'cut', 'alignment=center', 'editFrame=4', 'duration=5').graph;
+  assert.equal(before.timeline[0].props.start, 2);
+  await command('open');
+  await click('[data-node-id="edit"]');
+  assert.ok(await page.isDisabled('#inspector [name=progress]'));
+  assert.ok(!await page.isVisible('#inspector [name=direction]'));
+  await page.selectOption('#inspector [name=effect]', 'wipe');
+  await page.selectOption('#inspector [name=direction]', 'up');
+  await page.fill('#inspector [name=feather]', '12');
+  await click('#inspector .primary');
+  await idle();
+  assert.equal(await page.textContent('#status'), 'Ready');
+  const after = cli('read', file).graph;
+  assert.deepEqual(after.timeline, before.timeline);
+  assert.deepEqual(after.links, before.links);
+  const handle = await page.locator('.trim.end').boundingBox();
+  const lane = await page.locator('.lane').boundingBox();
+  await page.mouse.move(handle.x + 3, handle.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 3 + lane.width / 9, handle.y + 6);
+  await page.mouse.up();
+  await idle();
+  assert.equal(await page.inputValue('#inspector [name=duration]'), '6');
+  await page.getByLabel('Edit frame', { exact: true }).fill('4');
+  await page.getByLabel('Align to edit').selectOption('center');
+  await page.fill('#inspector [name=duration]', '5');
+  assert.equal(await page.inputValue('#inspector [name=start]'), '2');
+  assert.equal(await page.getByLabel('Edit frame', { exact: true }).inputValue(), '4');
+  await page.fill('#inspector [name=duration]', '6');
+  await click('#inspector .primary');
+  await idle();
+  assert.equal(cli('read', file).graph.timeline[0].props.start, 1);
+  for (const [w,h] of [[160,90],[90,160]]) {
+    cli('settings', file, 'width=' + w, 'height=' + h);
+    await command('open');
+    cli('render', file, '0', '8', 'sequence');
+    await click('#play');
+    await page.waitForFunction(() => document.querySelector('#frame').value === '8');
+    for (const frame of [8,4,0,4]) {
+      await page.locator('#frame').evaluate((input, n) => {
+        input.value = n;
+        input.dispatchEvent(new Event('input'));
+      }, frame);
+      await command('save');
+      const png = '00000' + frame + '.png';
+      const actual = readFileSync(join(dirname(file), 'frame-' + png));
+      assert.ok(actual.equals(readFileSync(join(dirname(file), 'sequence', png))), 'frame ' + frame);
+      if (frame === 4) assert.ok(actual.equals(Buffer.from(cli('snapshot',file,'4').png, 'base64')));
+    }
+  }
+  assert.deepEqual(errors, []);
+});
