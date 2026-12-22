@@ -7,29 +7,32 @@
 
 ## Objective
 
-Let a project use local video footage as an editable source, place trimmed clips on a timeline, combine decoded frames with existing visual nodes, preview and seek them in the desktop editor, and render a playable video through the CLI.
+Let project graphs use local video footage as timed frame sources, combine decoded frames with existing visual nodes, scrub the whole project with one universal playhead, and render a playable video through the CLI.
 
 Keep project references backend-neutral. A project node instance points to a versioned library definition. The definition maps to shared behavior through an implementation key. Three.js remains the visual renderer for generated graphics and composited frames. Video decoding, media timing and file encoding can use other shared runtime components selected by a feasibility phase.
 
-The first implementation should prove a small video editing workflow end to end. It should also establish contracts that future audio nodes can reuse without adding audio editing to this task.
+Each video node instance defines its own source range and when it contributes frames. The global playhead asks the graph for one project frame, and the runtime evaluates all nodes at that time. This pass adds a simple universal scrubber and API support. It does not add per-layer clip lanes or a track-based timeline editor.
+
+The first implementation should prove a small video workflow end to end. It should also establish contracts that future audio nodes can reuse without adding audio editing to this task.
 
 ## First workflow
 
-1. Add or select a local video source from the project library.
-2. Read source metadata and choose an in point and out point.
-3. Place one or more clips on a video track and set their project start positions.
-4. Use hard cuts and the existing `NODE-transition` between clips. Add titles or other image layers using existing graph nodes.
-5. Scrub and play in the desktop editor. Request exact frames, frame sequences and a playable video output from the CLI.
+1. Add a `NODE-video-source` instance that points to a local video and defines its project start, source in point and visible duration.
+2. Connect its frame-layer output to existing transform, composite or transition nodes.
+3. Add another video source with an overlapping project interval when a transition needs two moving inputs. Attach the existing `ANM-transition` to the `NODE-transition` instance to define transition progress.
+4. Scrub or play the single project playhead in the desktop editor. The preview shows the graph evaluated at that project frame.
+5. Request an exact frame, frame range or playable video output through the CLI.
 6. Save, reopen and render the same graph without creating per-scene code.
 
-For the first slice, support one primary video track, unit playback speed and a small, explicitly tested set of source formats/codecs. Keep the track model extensible for later multitrack editing.
+For the first slice, support node-owned timing at unit playback speed and a small, explicitly tested set of source formats/codecs. Multiple video source nodes may overlap in project time so a transition can sample both. A single universal playhead seeks and plays the entire graph.
 
 ## Workflow and data ownership
 
-- Keep media references, node instances, clip timing, track arrangement and project output settings in the owning project's graph JSON or its versioned project data.
+- Keep media references, node instances, node timing and project output settings in the owning project's graph JSON or its versioned project data.
 - Keep the source video and any generated previews or renders with that owning project. Resolve asset paths using the existing project-relative asset rules and report missing or unsupported files before rendering.
 - Keep reusable node definitions and runtime implementations in this repository. A `NODE-video-source` definition may map to shared media code, while the project graph stores its stable `ref`, version, properties and connections.
 - Keep the `ref` separate from renderer or backend implementation details. A node definition can route to the visual renderer, video media handling or a future audio processor.
+- Keep timing in project data and evaluate it from one absolute project frame. A video source node instance defines its own visible interval and source-time mapping through properties rather than a separate video-track clip record.
 - Keep CLI and desktop semantics aligned. They may host the runtime differently, but a project frame must map to the same source time and visual result.
 - Use synthetic or openly generated fixtures for tests. Keep user media and project-specific graphs out of the shared library.
 
@@ -37,7 +40,9 @@ For the first slice, support one primary video track, unit playback speed and a 
 
 ### Media and runtime
 
-- Support a video source node with a typed output that can provide the correct source frame at a requested project time. Finalize whether its public output is a stream, frame, or time-sampled layer during Phase 1.
+- Define `NODE-video-source` as a time-sampled frame-layer source. At a requested project frame it emits the selected decoded picture as a `layer`, which can connect directly to existing visual nodes. The media backend decodes footage and the visual renderer consumes the frame as a texture.
+- Define node-owned video timing. At minimum, specify a project start frame, source in point and visible duration. Keep unit playback speed in the first pass unless the media spike shows that a different minimum is necessary.
+- Output a transparent layer when the video source is outside its active project interval. Define how downstream transitions handle inactive sources and require overlapping active intervals when both transition inputs need moving footage.
 - Inspect and validate source duration, dimensions, timestamps or frame rate, rotation/orientation metadata, and audio presence. Audio tracks are outside this task, but source audio must be reported so it is not silently misrepresented as part of the rendered video.
 - Select a shared decoding and export path that works for both the CLI's browser-based runtime and the Tauri editor. The runtime may use a media backend alongside Three.js.
 - Test codec and container support on the actual supported CLI browser and desktop WebView. Do not assume that browser support is identical across them.
@@ -47,16 +52,15 @@ For the first slice, support one primary video track, unit playback speed and a 
 ### Time and project model
 
 - Define how project frames map to source timestamps, including seeks made out of order and repeated requests for the same frame.
-- Define clip placement, source in/out points, duration, cut behavior and the project frame rate. Document the policy for fractional frame conversions and variable-frame-rate sources in the machine-readable schema and runtime diagnostics.
-- Define how a timed transition samples outgoing and incoming footage around an edit point, including any required source handles. Reject a transition when its source ranges cannot supply the requested frames.
-- Extend the graph format without breaking existing schema-1 projects. The current top-level `timeline` stores animation clips, so add a versioned and unambiguous way to represent video tracks and clips, or introduce a migration with backward-compatible loading.
-- Keep animation clips and video edit clips distinct in validation and authoring. Preserve existing absolute-frame animation sampling.
-- Reuse the existing transition node with frame-sampled clip outputs where its layer contract fits. Keep the existing effect inputs, animation ownership and transition timing behavior intact.
+- Map each requested project frame to video source presentation timestamps. Document the policy for frame-rate conversion, fractional timestamps and variable-frame-rate sources in the machine-readable schema and runtime diagnostics.
+- Define how overlapping video source nodes feed outgoing and incoming frames into a timed transition. Require enough source frames for the requested transition interval and reject unavailable ranges.
+- Preserve schema-1 graphs. Keep the existing top-level `timeline` for animation clips. Store first-pass video timing on video node instances so the project does not need a new track collection.
+- Preserve existing absolute-frame animation sampling. Reuse `ANM-transition` to drive the existing `NODE-transition` progress property and retain its saved timing and alignment behavior.
 
 ### Editing and output
 
-- Provide a clear Library and Inspector workflow for adding a video source, choosing clip ranges and connecting sampled frames to existing image operations.
-- Show video clip intervals and track placement in the timeline. Support exact frame fields and basic move/trim operations with the same validation as CLI changes.
+- Provide a clear Library and Inspector workflow for adding a video source and editing its timing and source range as node properties.
+- Provide one universal playhead with frame-accurate scrub, play, pause and current-frame feedback. Seeking the playhead samples all time-aware nodes. Keep timing configuration in node properties and CLI/API operations, without adding video track lanes, clip blocks or layer-based trim controls.
 - Keep preview seeking frame-addressable. Playback may skip display frames under load, while seeking and export still request the exact project frame.
 - Let the CLI render an inclusive frame range and encode one playable output container with a supported video codec. Report selected codec, dimensions, frame rate and output duration.
 - Make output reproducible for a fixed project, source media, runtime versions and render settings. Record enough runtime and source information in the render receipt to diagnose mismatches.
@@ -67,19 +71,19 @@ For the first slice, support one primary video track, unit playback speed and a 
 
 Create a small test graph and synthetic video fixture. Compare candidate source and export approaches for the CLI and desktop WebView. Options may include browser media elements and `VideoTexture`, WebCodecs with required container handling, or a native shared media backend. Measure exact seeking, reverse/random access, export, codec coverage, resource cleanup and frame parity.
 
-Choose a first supported input/output set based on those checks. Define source-frame semantics, clip data, graph schema migration and port types before implementing a large node catalog. Record the backend behind definition-level implementation keys.
+Choose a first supported input/output set based on those checks. Define source-frame semantics, node-owned timing properties and port types before implementing a large node catalog. Keep schema-1 graphs valid. Record the backend behind definition-level implementation keys.
 
 ### 2. Add project and library support
 
-Add versioned node definitions and CLI graph operations for video source and clip placement. Add asset checks, metadata inspection, typed connection validation and backward-compatible project loading. Keep runtime backend identifiers out of project node instances.
+Add versioned node definitions and CLI graph operations for video sources and node-owned timing. Add asset checks, metadata inspection, typed connection validation and backward-compatible project loading. Keep runtime backend identifiers out of project node instances.
 
 ### 3. Decode and sample video frames
 
 Load sources, request the exact frame for a project sample time, convert the decoded frame into a visual layer for existing transform/composite/transition nodes, and release resources when appropriate. Verify deterministic behavior under sequential playback, reverse seeks and repeated frame requests.
 
-### 4. Add the first timeline editing controls
+### 4. Add node-owned timing and the universal playhead
 
-Represent a single primary video track with ordered clips, source in/out points and project placement. Add Inspector frame controls and timeline move/trim handles. Support hard cuts and demonstrate the existing timed transition with a title or foreground layer remaining visible.
+Represent video source intervals through node properties. Make one project playhead seek and play all time-aware graph operations. Add Inspector fields and CLI/API operations for node timing and source ranges. Support hard cuts between non-overlapping intervals and demonstrate the existing `NODE-transition` plus `ANM-transition` over overlapping source intervals, with a title or foreground layer remaining visible. Retain existing animation lanes for `ANM` clips. Keep video clip and track editing controls out of this pass.
 
 ### 5. Add CLI and desktop render/export parity
 
@@ -98,11 +102,12 @@ Render selected frames and a frame range through the CLI, then encode the suppor
 
 - [ ] Existing schema-1 graphs load, preview and render with unchanged node and animation behavior.
 - [ ] A project can reference a valid local video asset and reports missing, unreadable and unsupported sources before export.
-- [ ] A tested source clip can be trimmed and placed on the first video track. Metadata, source range, project interval and frame mapping are visible in the graph or inspect output.
+- [ ] A tested video source node can be assigned a source range, project start frame and visible duration. Its metadata and frame mapping are inspectable in the graph or CLI output.
+- [ ] The universal playhead can scrub and play the project. At a requested frame, every timed node evaluates against the same project time.
 - [ ] At specified project frames, cuts and transition endpoints select the expected source frames. Midpoints use the expected layers. Reverse seeks and repeated requests produce the same results.
-- [ ] Transition start, middle and end frames follow the documented source-handle policy without gaps or unintended repeated frames.
+- [ ] Overlapping video source nodes provide the expected outgoing and incoming frames through transition start, middle and end. Missing source frames fail clearly without gaps or unintended repeated frames.
 - [ ] The existing `NODE-transition` can consume sampled video frames with its duration and alignment preserved. A title or other independent foreground layer remains visible across the edit.
-- [ ] The desktop editor can add, inspect, move and trim a clip, scrub to exact frames, save and reopen the project.
+- [ ] The desktop editor can add and inspect video nodes, edit their timing properties, scrub to exact frames, save and reopen the project. It has one universal playhead and no video track or layer clip editing UI in this pass.
 - [ ] The CLI can render selected frames and encode a playable output with declared dimensions, frame rate and duration. Output timing and frames match the desktop runtime within the defined backend tolerance.
 - [ ] Invalid ranges, incompatible ports, unsupported codec/container combinations, decode errors and encode errors fail with actionable node or file context.
 - [ ] Decoded frame and texture resources are released after graph changes or project close. Existing renderer caches remain correct.
