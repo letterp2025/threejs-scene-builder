@@ -10,6 +10,10 @@ export function playbackPlan(graph, dir) {
   const plan = build({ ...graph, timeline: [] }, dir, 0, true);
   for (const op of plan.operations) {
     if (!op.asset) continue;
+    if (op.implementation === 'videoSource') {
+      delete op.asset;
+      continue;
+    }
     if (op.implementation === 'obj') {
       op.modelText = readFileSync(op.asset, 'utf8');
       delete op.asset;

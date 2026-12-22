@@ -29,6 +29,21 @@ Paths passed after a frame resolve relative to the graph unless absolute. Saved 
 
 `inspect-media SOURCE` reports normalized video, audio, timing, color and container metadata. It uses `ffprobe` from `PATH`, or the executable named by `THREEJS_FFPROBE`. It does not add media metadata or backend details to graph JSON.
 
+## Video
+
+Use local SDR H.264 MP4 footage beneath the graph folder. Install FFmpeg and FFprobe on `PATH` or set `THREEJS_FFMPEG` and `THREEJS_FFPROBE` to executable paths. Run `media-capabilities` to inspect the build. The initial profile uses software decoding, libx264 and MP4. Source audio is reported and omitted.
+
+```powershell
+node cli/main.js new scene.graph.json width=1280 height=720 fps=30000/1001 frames=90
+node cli/main.js add scene.graph.json shot NODE-video-source file=assets/shot.mp4 startFrame=0 sourceInSeconds=1 durationFrames=90
+node cli/main.js validate scene.graph.json
+node cli/main.js export scene.graph.json 0 89 render.mp4
+```
+
+`validate` inspects reachable video sources, checks presentation timestamps and rejects unavailable samples. `build FILE FRAME` shows the requested source time without decoding. For a rate of N/D, project frame F samples `sourceInSeconds + (F - startFrame) × D/N`. Time zero is the first presented picture. The last picture starting at or before that time wins, including variable frame rates. Numeric rates retain their decimal meaning. Enter an exact fraction for broadcast rates.
+
+`export FILE FIRST LAST OUTPUT.mp4` includes both endpoints, starts output timestamps at zero and requires even dimensions. The receipt beside the movie records the source metadata, runtime, adapters and output settings. Preflight indexes the entire source. Reverse seeks restart decoding, so long sources can take time.
+
 ## Grain patches
 
 For a still, add one element to a new scene. It has no animation until you add a clip.
@@ -100,7 +115,7 @@ Use `inspect NODE-composite` for all 26 mode IDs. Filters take a layer at `sourc
 
 - `runtime` pins builder and Three.js versions. Definitions resolve by exact `ref` and `version` after compatible upgrades. Reading a 1.0.0 composite, grain or noise mask fills only its new 1.1.0 controls in memory. A successful edit persists the upgraded graph. Defaults preserve Normal in linear light, full threshold softness, unit stretch and seven noise octaves. Restore a matching checkout for other unsupported versions.
 - `settings` stores width, height, fps and frame count. Valid indices run from zero through frames minus one. Time in seconds equals frame divided by fps.
-- `nodes` contains instances with unique `id`, stable definition `ref`, `version` and explicit `props`. IDs start with a letter followed by letters, digits, underscores or hyphens. An image node accepts a PNG or JPEG below the graph directory, for example `file=assets/plate.png`. `NODE-video-source` stores its relative file, project `startFrame`, `sourceInSeconds` and `durationFrames` as node properties. Its active interval is `[startFrame, startFrame + durationFrames)`; project time is sampled at the graph's frame rate. `inspect-media` reports source metadata separately. Video decoding is not part of this graph-authoring phase.
+- `nodes` contains instances with unique `id`, stable definition `ref`, `version` and explicit `props`. IDs start with a letter followed by letters, digits, underscores or hyphens. An image node accepts a PNG or JPEG below the graph directory, for example `file=assets/plate.png`. A [video source](#video) is transparent outside `[startFrame, startFrame + durationFrames)`. Omit duration on add to fill the remaining project frames.
 - `links` stores pairs such as `{"from":"bg.layer","to":"subject.background"}`. Connect matching types. A port has one writer and the graph must be acyclic.
 - `timeline` contains animation instances with a `target` instance ID. See [track rules](../library/animations/README.md). `output` selects one layer. Drafts may have no output.
 - [Catalog](catalog.js) derives schemas from trusted manifests. [Graph evaluation](graph.js) expands elements and resolves dependencies. [Rendering](render.js) fulfills local browser module requests in memory. If a render fails, check the browser path, WebGL 2 support, image decoding and output dimensions. The tool needs no persistent server or per-scene script.

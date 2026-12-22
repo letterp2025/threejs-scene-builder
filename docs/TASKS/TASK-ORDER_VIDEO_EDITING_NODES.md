@@ -1,7 +1,7 @@
 # Add a first video editing workflow to the node runtime
 
 - **ID** THREEJS-VIDEO-001
-- **Status** In progress — local media spike and phase 2 graph support recorded; Tauri WebView and packaging checks remain open.
+- **Status** Completed 2026-12-22 for the first Windows checkout workflow with external FFmpeg and FFprobe.
 - **Created** 2026-12-22
 - **Priority** First video workflow. Establish a reusable media and time model before adding broad video or audio catalogs.
 
@@ -89,7 +89,7 @@ Choose the first adapters and supported input/output set based on those checks. 
 - FFmpeg's H.264 encoder smoke test on a synthetic 1920×1080, 150-frame source completed at about 92 fps with `libx264`, 283 fps with `h264_mf`, and 68 fps with `h264_nvenc`. `h264_amf` was unavailable because its runtime DLL was missing. These are local availability/throughput observations, not quality-matched or representative application benchmarks.
 - Chrome 159 reported H.264 WebCodecs support and encoded 30 synthetic 640×360 frames into 30 chunks in about 361 ms. Those chunks still need a separate muxer to become a playable file. This makes WebCodecs a viable alternate adapter to revisit, but not the first integrated export path.
 - **Provisional first backend:** use FFmpeg as the first shared media adapter for inspection, decoding, and encode/mux. Keep decoding, encoding, and muxing behind separate contracts, and stream rendered frames into FFmpeg rather than storing a PNG sequence for export. The local result supports FFmpeg as a practical baseline; it does not show that FFmpeg or any one encoder is universally fastest.
-- Before closing this phase, verify the same media behavior in the Tauri WebView, decide how the FFmpeg executable is discovered or packaged, and record a representative Three.js frame-transfer measurement. GStreamer remains an unbenchmarked alternative on this host.
+- The [Windows verification record](#implementation-and-verification-on-windows-2026-12-22) covers the Tauri WebView, executable discovery and frame transfer. GStreamer remains an unbenchmarked alternative on this host.
 
 ### 2. Add project and library support
 
@@ -126,24 +126,41 @@ Render selected frames and a frame range through the CLI, pass ordered frames an
 - Do not require every stage to use the same backend. Keep the frame/time contracts stable so decoding, encoding and muxing can be mixed or replaced where supported.
 - Keep this pass code-focused. Defer long user guides, walkthroughs and capability prose until the project model and controls stabilize. Node manifests, schema, CLI help, diagnostics and regression tests remain implementation requirements.
 
+## Implementation and verification on Windows, 2026-12-22
+
+The first supported profile is local SDR H.264 MP4 input and silent H.264 MP4 output with even dimensions. The checkout discovers FFmpeg and FFprobe through PATH or explicit `THREEJS_FFMPEG` and `THREEJS_FFPROBE` paths. The editor shares the installed Node runtime and tools. No binaries are bundled. Hardware acceleration is optional future work. The CLI lists build capabilities separately from the selected software configuration.
+
+- [Shared sampling](../../cli/browser/time.js) accepts schema-1 numeric rates and exact fractions such as `30000/1001`. Frame zero of the source is its first video presentation timestamp. At unit speed the sampler chooses the latest picture starting at or before the requested rational time. An exact end time is outside the source.
+- [Media preparation](../../cli/media/runtime.js) indexes reachable files once per revision, checks source ranges and validates overlap for direct and filtered video inputs. Both inputs must cover a multi-frame transition. A one-frame cut samples the outgoing frame immediately before the edit, if present, and the incoming frame at the edit. Inactive sources are transparent. A transition flattens transparency over its matte.
+- Adapters supply normalized metadata and a timestamp index, decoded RGBA pictures, an encoder and a muxer. Runtime configuration accepts independent implementations through `adapters(config)`. The installed selectors are `THREEJS_PROBE=ffprobe`, `THREEJS_DECODER=ffmpeg-rgba`, `THREEJS_ENCODER=ffmpeg-libx264` and `THREEJS_MUXER=ffmpeg-mp4`. Unknown selections fail explicitly. Frames carry the source PTS, time base, dimensions, stride, row order, pixel format and color space. Each consumer owns its serialized copy. The decoder retains one picture per active source and releases it on inactivity or close.
+- The desktop worker serves one graph revision through the main window. Playback coalesces pending seeks and the renderer updates reusable textures. The CLI delivers ordered PNGs with zero-based output timestamps in project frame units. The encoder streams H.264 Annex B without B frames. The muxer sets exact packet timestamps and durations. FFprobe checks the temporary file before replacement. The receipt records versions, capabilities, settings, source identity, timing and audio omission.
+- [Integration tests](../../tests/video-render.test.js) use generated footage with audio, constant and variable intervals, repeated and reverse seeks, a transform, a transition, a title, a one-frame cut and a fractional-rate range. They exercise replacement adapters and failures. Run `node --test tests/*.test.js` and `cargo test --locked --manifest-path gui/src-tauri/Cargo.toml`.
+- After a debug build, [the Windows smoke check](../../tests/video-webview.mjs) runs with `node tests/video-webview.mjs`. It uses an isolated WebView2 profile and the real Tauri bridge. WebView2 159.0.4402.72 and CLI Chromium agreed exactly on RGB at frames 10, 15, 20, 3 and 15 for 320×180 at 30 fps and 180×320 at 24000/1001 fps. The check allows two code values per channel before lossy encoding. Native IPC exported 30 frames lasting 1 and 1.25125 seconds. The check also exercised playback, graph reload, Library, Inspector, saved timing and detaching and docking Preview. Native save dialog interaction was outside the automated check.
+
+### Measurements and limits
+
+A synthetic 640×360, 30 fps H.264 source with a 1.1× transform took 18.35 seconds to export 300 frames on this host, about 16.3 fps. The earlier 6.746-second spike used generated graphics without the decoded input transfer. Peak Node resident memory during the measurement was about 180 MiB, excluding browser and media subprocesses. Across 25 iterations the base64 RGBA transfer into Chromium averaged 34.9 ms. Drawing a resident frame averaged 3.8 ms, drawing with PNG capture 13.2 ms, and drawing with capture and return 16.7 ms. Indexed source requests for frames 0, 1, 2, 150, 299, 3 and 3 took 71, 3, 3, 231, 242, 105 and 1 ms respectively, excluding index construction.
+
+The first pass favors deterministic seeking. FFprobe scans the source with a 120-second timeout and a 128 MiB index response limit. Backward requests restart decoding by ordinal. Long clips or large frames can be slow. The software path assumes SDR and sRGB display, scales to the project frame, handles quarter-turn orientation and rejects HDR transfer functions PQ and HLG. GStreamer was unavailable. WebCodecs would require separate demux and mux support. Browser video elements and platform-specific codecs would add another timing and parity path. The shared adapter keeps the same frame selection across the two tested hosts.
+
 ## Acceptance checks
 
-- [ ] Existing schema-1 graphs load, preview and render with unchanged node and animation behavior.
-- [ ] The media runtime exposes stable, backend-neutral contracts for demux/inspection, decode/frame requests, frame delivery, encode and mux; tool-specific types and options do not leak into graph JSON or node definitions.
-- [ ] At least one tested backend combination can be selected through runtime/export configuration, and replacing a decoder or export adapter does not require changing a project graph, node definition or transition behavior.
-- [ ] A feasibility comparison records why the first backend combination was selected, including end-to-end throughput, seek behavior, platform support, frame-transfer cost, codec/container support and hardware-path availability. FFmpeg is evaluated as the suggested first candidate; no universal performance claim is assumed.
-- [ ] Export timestamps use the common project-time contract. The encoder receives ordered rendered frames and explicit timestamps; the muxer produces a finalized playable container. The render receipt identifies the adapters and versions used.
-- [ ] A project can reference a valid local video asset and reports missing, unreadable and unsupported sources before export.
+- [x] Existing schema-1 graphs load, preview and render with unchanged node and animation behavior.
+- [x] The media runtime exposes stable, backend-neutral contracts for demux/inspection, decode/frame requests, frame delivery, encode and mux; tool-specific types and options do not leak into graph JSON or node definitions.
+- [x] At least one tested backend combination can be selected through runtime/export configuration, and replacing a decoder or export adapter does not require changing a project graph, node definition or transition behavior.
+- [x] A feasibility comparison records why the first backend combination was selected, including end-to-end throughput, seek behavior, platform support, frame-transfer cost, codec/container support and hardware-path availability. FFmpeg is evaluated as the suggested first candidate; no universal performance claim is assumed.
+- [x] Export timestamps use the common project-time contract. The encoder receives ordered rendered frames and explicit timestamps; the muxer produces a finalized playable container. The render receipt identifies the adapters and versions used.
+- [x] A project can reference a valid local video asset and reports missing, unreadable and unsupported sources before export.
 - [x] A tested video source node can be assigned a source range, project start frame and visible duration. Its metadata and frame mapping are inspectable in the graph or CLI output.
-- [ ] The universal playhead can scrub and play the project. At a requested frame, every timed node evaluates against the same project time.
-- [ ] At specified project frames, cuts and transition endpoints select the expected source frames. Midpoints use the expected layers. Reverse seeks and repeated requests produce the same results.
-- [ ] Overlapping video source nodes provide the expected outgoing and incoming frames through transition start, middle and end. Missing source frames fail clearly without gaps or unintended repeated frames.
-- [ ] The existing `NODE-transition` can consume sampled video frames with its duration and alignment preserved. A title or other independent foreground layer remains visible across the edit.
-- [ ] The desktop editor can add and inspect video nodes, edit their timing properties, scrub to exact frames, save and reopen the project. It has one universal playhead and no video track or layer clip editing UI in this pass.
-- [ ] The CLI can render selected frames and encode a playable output with declared dimensions, frame rate and duration. Output timing and frames match the desktop runtime within the defined backend tolerance.
-- [ ] Invalid ranges, incompatible ports, unsupported codec/container combinations, decode errors and encode errors fail with actionable node or file context.
-- [ ] Decoded frame and texture resources are released after graph changes or project close. Existing renderer caches remain correct.
-- [ ] Graph JSON stays the only project-editable source. No scene-specific code is required.
+- [x] The universal playhead can scrub and play the project. At a requested frame, every timed node evaluates against the same project time.
+- [x] At specified project frames, cuts and transition endpoints select the expected source frames. Midpoints use the expected layers. Reverse seeks and repeated requests produce the same results.
+- [x] Overlapping video source nodes provide the expected outgoing and incoming frames through transition start, middle and end. Missing source frames fail clearly without gaps or unintended repeated frames.
+- [x] The existing `NODE-transition` can consume sampled video frames with its duration and alignment preserved. A title or other independent foreground layer remains visible across the edit.
+- [x] The desktop editor can add and inspect video nodes, edit their timing properties, scrub to exact frames, save and reopen the project. It has one universal playhead and no video track or layer clip editing UI in this pass.
+- [x] The CLI can render selected frames and encode a playable output with declared dimensions, frame rate and duration. Output timing and frames match the desktop runtime within the defined backend tolerance.
+- [x] Invalid ranges, incompatible ports, unsupported codec/container combinations, decode errors and encode errors fail with actionable node or file context.
+- [x] Decoded frame and texture resources are released after graph changes or project close. Existing renderer caches remain correct.
+- [x] Graph JSON stays the only project-editable source. No scene-specific code is required.
 
 ## Related documents
 

@@ -17,6 +17,25 @@ const loader = new THREE.TextureLoader();
 const layers = new Map();
 const targets = new Map();
 
+function updateVideo(layer, op, picture) {
+  if (op.sample.active && !picture) throw new Error('Missing video frame for ' + op.id);
+  if (picture && (picture.pixelFormat !== 'rgba8' || picture.stride !== picture.width * 4 ||
+      picture.layout !== 'top-down' || picture.colorSpace !== 'srgb'))
+    throw new Error('Unsupported frame layout for ' + op.id);
+  const slot = layer.material.uniforms.imageTexture;
+  const width = picture?.width ?? 1, height = picture?.height ?? 1;
+  if (slot.value.image.width !== width || slot.value.image.height !== height) {
+    slot.value.dispose();
+    slot.value = new THREE.DataTexture(null, width, height);
+  }
+  const texture = slot.value;
+  texture.flipY = true;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.image.data = !picture ? new Uint8Array(4) : Uint8Array.fromBase64
+    ? Uint8Array.fromBase64(picture.data) : Uint8Array.from(atob(picture.data), c => c.charCodeAt(0));
+  texture.needsUpdate = true;
+}
+
 async function makeLayer(op, settings, ops) {
   const p = op.props;
   switch (op.implementation) {
@@ -36,6 +55,8 @@ async function makeLayer(op, settings, ops) {
       return transition(p, settings);
     case 'grain':
       return createNoiseGrainPlane(THREE, { ...settings, ...p });
+    case 'videoSource':
+      return imageLayer(new THREE.DataTexture());
     case 'image': {
       const texture = await loader.loadAsync(op.asset).catch(() => { throw new Error('Cannot decode ' + p.file); });
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -90,6 +111,9 @@ export async function draw(plan) {
     layers.set(id, await makeLayer(op, plan.settings, ops));
     pending.push(op.background, op.foreground, op.mask, op.source, op.from, op.to, ops.get(op.material)?.texture);
   }
+
+  for (const op of plan.operations) if (op.implementation === 'videoSource' && layers.has(op.id))
+    updateVideo(layers.get(op.id), op, plan.pictures?.[op.id]);
 
   const rendered = new Set();
   function texture(id) {

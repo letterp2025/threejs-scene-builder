@@ -7,7 +7,9 @@ import { setFrame } from './timeline.js';
 
 export function session(state, invoke, cli, { select, change, exitFocus }) {
   const windows = new Map();
-  const playback = initPlayback(state);
+  let mediaSession;
+  const requestFrame = frame => invoke('media_frame', { graphFile: state.file, session: mediaSession, frame });
+  const playback = initPlayback(state, undefined, requestFrame);
   const layout = workspace(arrange);
   let busy = false;
   let plan;
@@ -55,6 +57,8 @@ export function session(state, invoke, cli, { select, change, exitFocus }) {
 
   async function refresh(op, tab) {
     state.revision++;
+    if (mediaSession) await requestFrame(null);
+    mediaSession = state.graph.nodes.some(n => n.ref === 'NODE-video-source') ? crypto.randomUUID() : null;
     plan = null;
     $('save').disabled = true;
     if (!windows.has('viewer')) playback.release();
@@ -81,7 +85,14 @@ export function session(state, invoke, cli, { select, change, exitFocus }) {
 
   async function detach(id) {
     if (windows.has(id) || windows.size >= 2) return;
-    const child = panelWindow(id, invoke, receive);
+    const child = panelWindow(id, invoke, (panel, message) => {
+      // The viewer needs its first picture before the new window is shown.
+      if (panel === 'viewer' && message.action === 'pictures' && message.revision === state.revision) {
+        const revision = state.revision;
+        requestFrame(message.frame).then(value => child.send('pictures', { value, revision }),
+          error => child.send('pictures', { error: String(error), revision }));
+      } else receive(panel, message);
+    });
     try {
       await child.open(layout.bounds(id));
       await sync(id, child, 'read', null, snapshot(id));

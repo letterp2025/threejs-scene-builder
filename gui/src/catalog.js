@@ -39,7 +39,7 @@ export function catalog(state, change) {
         for (let i = 2; used.includes(id); i++) id = prefix + '-' + i;
         const args = kind === 'animation' ? ['animate',id,entry.id,state.selected] : ['add',id,entry.id];
         if (entry.properties.file?.type === 'asset') {
-          const path = window.prompt(entry.properties.file.help);
+          const path = window.prompt(entry.properties.file.help, entry.implementation === 'videoSource' ? 'assets/shot.mp4' : '');
           if (!path) return;
           args.push('file=' + path);
         }

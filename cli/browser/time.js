@@ -45,3 +45,25 @@ export function sourceTimeAtFrame(sourceInSeconds, startFrame, projectFrame, pro
   );
   return addRationals(decimalRational(sourceInSeconds), elapsed);
 }
+
+export function frameRate(fps) {
+  if (typeof fps === 'number') return decimalRational(fps);
+  if (typeof fps !== 'string' || !/^\d{1,9}\/\d{1,9}$/.test(fps))
+    throw new Error('Expected fps as a number or fraction such as 30000/1001');
+  return rational(...fps.split('/'));
+}
+
+export function numericRate(fps) {
+  if (typeof fps === 'number') return fps;
+  const rate = frameRate(fps);
+  return rate.numerator / rate.denominator;
+}
+
+export function videoSample({ startFrame, durationFrames, sourceInSeconds }, frame, fps) {
+  const active = frame >= startFrame && frame < startFrame + durationFrames;
+  const projectFrameRate = frameRate(fps);
+  return {
+    projectFrame: frame, projectFrameRate, active,
+    sourceTimeSeconds: active ? sourceTimeAtFrame(sourceInSeconds, startFrame, frame, projectFrameRate) : null
+  };
+}

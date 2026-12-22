@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod media;
 mod panels;
 
 use base64::Engine;
@@ -105,7 +106,7 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
         match args.first().map(String::as_str) {
             Some(
                 "list" | "read" | "new" | "set" | "settings" | "playback" | "add" | "animate"
-                | "output" | "remove" | "unpack" | "connect" | "disconnect" | "snapshot",
+                | "output" | "remove" | "unpack" | "connect" | "disconnect" | "snapshot" | "export",
             ) => (),
             _ => return Err("Unsupported graph operation".to_owned()),
         }
@@ -138,6 +139,7 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
 
 fn main() {
     tauri::Builder::default()
+        .manage(media::Media::default())
         .on_window_event(|window, event| {
             use tauri::Manager;
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
@@ -155,6 +157,8 @@ fn main() {
                 panels::panel_window,
                 choose,
                 choose_png_export,
+                media::choose_movie_export,
+                media::media_frame,
                 write_png,
                 scene,
                 initial_graph

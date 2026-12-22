@@ -8,7 +8,7 @@ Each `NODE-<domain>-<name>/node.json` defines an ID, version, description, examp
 - [Number](NODE-value-number/node.json) connects a scalar to numeric inputs.
 - [Box](NODE-mesh-box/node.json) adds a lit mesh over an optional background.
 - [Image](NODE-image-file/node.json) loads a local PNG or JPEG.
-- [Video source](NODE-video-source/node.json) declares a project-frame interval and source in point. Frame decoding is added in a later implementation phase.
+- [Video source](NODE-video-source/node.json) samples a local H.264 MP4 at unit speed and supplies a transparent layer outside its project interval.
 
 See the [full node and property matrix](../../docs/NODE_CAPABILITIES.md) for generators, shapes, text, post-processing, particle and 3D nodes, the supported types and the corresponding code.
 

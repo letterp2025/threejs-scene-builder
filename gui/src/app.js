@@ -62,6 +62,7 @@ function redraw(op) {
   $('filename').title = state.file;
   $('resolution').textContent = width + ' × ' + height;
   $('reload').disabled = false;
+  $('movie').disabled = !g.output;
   catalog(state, change);
   graphView(state, select);
   if (op !== 'settings') inspector(state, change);
@@ -117,6 +118,13 @@ $('open').onclick = () => load(false);
 $('reload').onclick = () => change(['read'], state.selected);
 $('search').oninput = () => catalog(state, change);
 $('save').onclick = () => task(editor.download);
+$('movie').onclick = () => task(async () => {
+  const path = await invoke('choose_movie_export', { graphFile: state.file });
+  if (!path) return;
+  $('status').textContent = 'Exporting silent MP4…';
+  const result = await cli('export', state.file, '0', String(state.graph.settings.frames - 1), path);
+  return 'Exported silent MP4 to ' + result.output;
+});
 task(async () => {
   const { entries } = await cli('list');
   state.entries = entries;

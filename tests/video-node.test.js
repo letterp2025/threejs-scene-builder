@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { build, create } from '../cli/graph.js';
 import { defaults, definition } from '../cli/catalog.js';
 import { inspectMedia } from '../cli/media/inspect.js';
+import { normalize } from '../cli/media/adapters/ffprobe.js';
 
 function item(id, ref, props = {}) {
   const def = definition(ref);
@@ -97,7 +98,7 @@ test('media inspection returns normalized video, audio and rational stream timin
     id: 'fixture-probe',
     inspect: () => ({
       version: 'fixture-1',
-      data: {
+      metadata: normalize({
         format: { format_name: 'mov,mp4', duration: '10.0', size: '1234', bit_rate: '9876' },
         streams: [
           {
@@ -112,7 +113,7 @@ test('media inspection returns normalized video, audio and rational stream timin
             channels: 2, channel_layout: 'stereo', start_time: '0', duration: '10'
           }
         ]
-      }
+      })
     })
   });
   assert.equal(result.adapter.id, 'fixture-probe');

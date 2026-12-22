@@ -40,6 +40,8 @@ Use **Play** to start from the current frame and **Pause** to stop there. Drag t
 
 The CLI validates the graph and prepares one playback plan per revision. The editor uses the shared WebGL 2 renderer and timeline sampling code. Playback follows the project clock and may skip display frames when rendering is slow. Scrubbing and export target individual frames.
 
+For [video](../cli/README.md#video), add **video source** in Library and enter a project-relative H.264 MP4 path. Set the start frame, source in point and visible duration in Inspector. Shorten the duration if the remaining project exceeds the footage. Connect two layers to a transition and attach a transition animation. Cover the whole transition with both sources, or use a one-frame cut at the incoming start. **File → Export MP4 (silent)** exports the full saved project through the CLI.
+
 ## Verification
 
 Run `node --test tests/*.test.js` from the repository root. The editor test uses a temporary project, the installed Chromium browser, real CLI commands and a stand-in for native dialogs and IPC.

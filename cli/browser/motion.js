@@ -1,3 +1,5 @@
+import { numericRate, videoSample } from './time.js';
+
 // The Library and CLI use the same numeric target requirements.
 export function targetIssue(motion, target) {
   const missing = motion.tracks.filter(({ key }) => target.properties[key]?.type !== 'number');
@@ -73,5 +75,7 @@ export function atFrame(plan, frame) {
     operations[index].props[key] = sample(plan.operations[index].props[key], props, mode, amount, channel, frame);
     if (mode === 'reveal') operations[index].revealStyle = props;
   }
-  return { ...plan, operations, frame, seconds: frame / plan.settings.fps };
+  for (const op of operations) if (op.implementation === 'videoSource')
+    op.sample = videoSample(op.props, frame, plan.settings.fps);
+  return { ...plan, operations, frame, seconds: frame / numericRate(plan.settings.fps) };
 }

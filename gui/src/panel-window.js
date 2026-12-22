@@ -1,5 +1,5 @@
 // One private, same-origin channel per native window. Only the main window
-// runs CLI operations. Frame notifications carry numbers, never image data.
+// runs CLI operations and relays decoded pictures to the preview on demand.
 export function panelWindow(id, invoke, onAction) {
   const token = crypto.randomUUID();
   const channel = new BroadcastChannel(token);

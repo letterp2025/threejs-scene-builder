@@ -2,10 +2,18 @@
   "id": "NODE-video-source",
   "kind": "node",
   "version": "1.0.0",
-  "description": "Sample a local video as a timed visual layer",
+  "description": "Sample a local H.264 MP4 as a silent layer",
   "example": "add footage NODE-video-source file=assets/shot.mp4 startFrame=30 sourceInSeconds=2 durationFrames=90",
   "limits": "Unit playback speed. The source contributes a transparent layer outside its project-frame interval.",
   "implementation": "videoSource",
+  "sampling": {
+    "speed": 1,
+    "projectRate": "number or numerator/denominator",
+    "origin": "first video presentation timestamp",
+    "selection": "latest presentation timestamp at or before source time, including variable frame rates",
+    "end": "exclusive",
+    "inactive": "transparent"
+  },
   "inputs": {},
   "outputs": {
     "layer": "layer"
@@ -16,7 +24,7 @@
       "type": "asset",
       "default": "video.mp4",
       "unit": "path",
-      "help": "Path relative to the graph"
+      "help": "H.264 MP4 path relative to the graph folder. Audio is omitted."
     },
     "startFrame": {
       "label": "Project start frame",

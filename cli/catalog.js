@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { matches } from './browser/search.js';
+import { numericRate } from './browser/time.js';
 
 export function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -81,7 +82,7 @@ export function validateProperties(schema, props, id) {
     check(Object.hasOwn(schema, key), id + '.' + key + ' is unknown');
   }
   for (const [key, spec] of Object.entries(schema)) {
-    const value = props[key];
+    const value = spec === settings.fps ? numericRate(props[key]) : props[key];
     const name = id + '.' + key;
     if (spec.type === 'color') {
       check(typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value), name + ' needs #rrggbb');

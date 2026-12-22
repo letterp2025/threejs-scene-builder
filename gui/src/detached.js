@@ -19,9 +19,16 @@ const change = (args, selected) => send('change', { args, selected });
 
 solo(id, () => send('dock'));
 let playback;
+let pendingPicture;
+function requestFrame(frame) {
+  return new Promise((resolve, reject) => {
+    pendingPicture = { resolve, reject };
+    send('pictures', { frame });
+  });
+}
 if (id === 'viewer') {
   initPreview();
-  playback = initPlayback(state, (frame, playing) => send('frame', { frame, playing }));
+  playback = initPlayback(state, (frame, playing) => send('frame', { frame, playing }), requestFrame);
 } else if (id === 'network') {
   initGraph();
 } else {
@@ -45,6 +52,12 @@ function draw(op) {
 
 async function handle(action, data) {
   switch (action) {
+    case 'pictures':
+      if (data.revision !== state.revision) return;
+      if (data.error) pendingPicture?.reject(new Error(data.error));
+      else pendingPicture?.resolve(data.value);
+      pendingPicture = null;
+      break;
     case 'sync':
       Object.assign(state, data.state);
       draw(data.op);
@@ -67,7 +80,7 @@ async function handle(action, data) {
       document.body.inert = data;
       break;
     case 'pause':
-      playback.pause();
+      await playback.pause();
       return state.frame;
     case 'capture':
       return playback.capture();

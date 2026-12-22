@@ -14,7 +14,8 @@ const commands = {
   set: 'FILE ID key=value ...', settings: 'FILE key=value ...', remove: 'FILE ID', unpack: 'FILE ID',
   connect: 'FILE FROM.port TO.port [replace]', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
   validate: 'FILE', build: 'FILE [FRAME]', preview: 'FILE [FRAME] [OUTPUT.png]',
-  render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]', playback: 'FILE'
+  render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]', playback: 'FILE',
+  export: 'FILE FIRST LAST OUTPUT.mp4', 'media-capabilities': ''
 };
 
 function assign(props, schema, pairs, id = 'settings') {
@@ -24,7 +25,8 @@ function assign(props, schema, pairs, id = 'settings') {
     const value = pair.slice(index + 1);
     check(index > 0 && (value.trim() || schema[key]?.optional), id + ' expected key=value, got ' + pair);
     check(Object.hasOwn(schema, key), id + '.' + key + ' is unknown');
-    props[key] = ['number','integer'].includes(schema[key].type) ? Number(value) :
+    props[key] = schema === settings && key === 'fps' && value.includes('/') ? value :
+      ['number','integer'].includes(schema[key].type) ? Number(value) :
       schema[key].multiline ? value.replace(/\r\n?/g, '\n') : value;
   }
 }
@@ -138,6 +140,13 @@ async function run(cmd, ...params) {
   if (cmd === 'inspect') return { entry: definition(path) };
   if (cmd === 'list' || cmd === 'search') return { runtime, entries: search(path) };
   if (cmd === 'inspect-media') return { inspection: inspectMedia(resolve(path)) };
+  if (cmd === 'media-capabilities') {
+    const { adapters } = await import('./media/runtime.js');
+    const tools = adapters();
+    return { capabilities: tools.capabilities(), selected: {
+      probe: tools.probe.id, decoder: tools.decoder.id, encoder: tools.encoder.id, muxer: tools.muxer.id
+    } };
+  }
   check(/\.json$/i.test(path), 'Expected a .json graph file');
   const file = resolve(path);
   const dir = dirname(file);
@@ -153,15 +162,19 @@ async function run(cmd, ...params) {
   }
   if (cmd === 'validate' || cmd === 'build') {
     const plan = build(graph, dir, Number(args[0] ?? 0));
+    if (cmd === 'validate' && plan.operations.some(op => op.implementation === 'videoSource')) {
+      const { prepareMedia } = await import('./media/runtime.js');
+      result.media = prepareMedia(plan, graph).diagnostics;
+    }
     return { ...result, valid: true, plan };
   }
-  if (['render','preview','snapshot'].includes(cmd)) {
+  if (['render','preview','snapshot','export'].includes(cmd)) {
     const first = Number(args[0] ?? 0);
-    const range = cmd === 'render';
+    const range = cmd === 'render' || cmd === 'export';
     build(graph, dir, first);
     const { render } = await import('./render.js');
     return { ...result, ...await render(graph, file, first, range ? Number(args[1]) : first,
-      range ? args[2] : args[1], cmd === 'snapshot', range) };
+      range ? args[2] : args[1], cmd === 'snapshot', cmd === 'render', cmd === 'export') };
   }
   // Permit replacing a missing asset or removing a broken link before validation.
   edit(graph, cmd, args);

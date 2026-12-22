@@ -1,25 +1,42 @@
 import { $ } from './ui.js';
 import { atFrame } from './runtime/motion.js';
+import { numericRate } from './runtime/time.js';
 import { hidePreview, showPreview } from './preview.js';
 import { setFrame, setPlaying } from './timeline.js';
 
-export function initPlayback(state, report = () => {}) {
+export function initPlayback(state, report = () => {}, requestFrame) {
   let renderer;
   let plan;
   let request = null;
   let file;
+  let pending;
+  let current;
+  let hasVideo;
+
+  async function draw(base, frame) {
+    const sample = atFrame(base, frame);
+    if (hasVideo) {
+      const { pictures, audioOmitted } = await requestFrame(frame);
+      if (plan !== base) return;
+      sample.pictures = pictures;
+      $('fps').title = audioOmitted.length ? 'Audio omitted from ' + audioOmitted.join(', ') : 'Silent preview';
+    }
+    await renderer.draw(sample);
+  }
 
   function pause() {
-    if (request === null) return;
+    if (request === null) return current;
     cancelAnimationFrame(request);
     request = null;
     setPlaying(false);
     report(state.frame, false);
+    return current;
   }
 
   function disable() {
     pause();
     plan = null;
+    pending = current = null;
     $('save').disabled = $('play').disabled = $('frame').disabled = true;
     hidePreview(file !== state.file);
   }
@@ -28,6 +45,7 @@ export function initPlayback(state, report = () => {}) {
     disable();
     file = state.file;
     renderer?.resetLayers();
+    $('fps').title = '';
     if (!state.graph.output) {
       $('welcome').textContent = state.graph.nodes.length
         ? 'Choose a layer as output in Inspector.' : 'Add an element or node from Library.';
@@ -36,8 +54,9 @@ export function initPlayback(state, report = () => {}) {
     $('welcome').textContent = 'Preparing preview…';
     try {
       renderer = await import('./runtime/render.js');
-      await renderer.draw(atFrame(next, state.frame));
       plan = next;
+      hasVideo = next.operations.some(op => op.implementation === 'videoSource');
+      await draw(plan, state.frame);
       showPreview(renderer.canvas);
       $('save').disabled = $('frame').disabled = false;
       $('play').disabled = plan.settings.frames < 2;
@@ -48,16 +67,28 @@ export function initPlayback(state, report = () => {}) {
     }
   }
 
-  // After the initial draw all textures are resident. Only update the playhead and canvas.
+  // Coalesce playback ticks while decoding. Always draw the last requested seek.
+  async function drain(base) {
+    while (base === plan && pending != null) {
+      const frame = pending;
+      pending = null;
+      await draw(base, frame);
+    }
+  }
+
   function seek(frame) {
     state.frame = frame;
     setFrame(frame);
     report(frame, request !== null);
-    renderer.draw(atFrame(plan, frame)).catch(error => {
+    pending = frame;
+    if (current) return;
+    const base = plan;
+    current = drain(base).catch(error => {
+      if (base !== plan) return;
       disable();
       $('welcome').textContent = 'Preview unavailable. Reload the scene.';
       $('status').textContent = String(error);
-    });
+    }).finally(() => { if (base === plan) current = null; });
   }
 
   $('frame').oninput = () => {
@@ -75,7 +106,7 @@ export function initPlayback(state, report = () => {}) {
     report(state.frame, true);
     function tick(now) {
       const elapsed = Math.max(0, now - start);
-      const frame = Math.min(frames - 1, first + Math.floor(elapsed * fps / 1000));
+      const frame = Math.min(frames - 1, first + Math.floor(elapsed * numericRate(fps) / 1000));
       if (frame !== state.frame) seek(frame);
       if (frame === frames - 1) pause();
       else request = requestAnimationFrame(tick);
@@ -85,7 +116,8 @@ export function initPlayback(state, report = () => {}) {
 
   async function capture() {
     // Redraw immediately before capture because WebGL can discard the presented buffer.
-    await renderer.draw(atFrame(plan, state.frame));
+    await current;
+    await draw(plan, state.frame);
     const blob = await new Promise(resolve => renderer.canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('PNG capture failed');
     return new Promise((resolve, reject) => {
