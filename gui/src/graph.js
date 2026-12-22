@@ -48,16 +48,16 @@ function graphLinks(graph) {
   }))];
 }
 
-function makeLayout(state) {
-  const graph = state.graph;
-  const nodes = [...graph.timeline, ...graph.nodes];
-  const links = graphLinks(graph);
+function makeLayout(graph, members) {
+  const nodes = [...graph.timeline, ...graph.nodes].filter(node => !members || members.has(node.id));
   const ranks = new Map(nodes.map((node) => [node.id, 0]));
+  // Rank cards, assign ports and draw paths from the same visible connections.
+  const links = graphLinks(graph).filter(edge =>
+    ranks.has(edge.from.split('.')[0]) && ranks.has(edge.to.split('.')[0]));
 
   for (let pass = 0; pass < nodes.length; pass += 1) {
     let changed = false;
     for (const edge of links) {
-      if (!ranks.has(edge.from.split('.')[0]) || !ranks.has(edge.to.split('.')[0])) continue;
       const source = edge.from.split('.')[0];
       const destination = edge.to.split('.')[0];
       const next = ranks.get(source) + 1;
@@ -93,6 +93,7 @@ function makeLayout(state) {
 
   return {
     positions,
+    links,
     width: PADDING * 2 + maxRank * stepX + CARD_WIDTH,
     height: PADDING * 2 + maxRows * stepY - VERTICAL_GAP,
   };
@@ -120,29 +121,6 @@ function updateSurface() {
 
 function fitGraph() {
   if (!viewport || !worldWidth || !worldHeight || !viewport.clientWidth || !viewport.clientHeight) return;
-  const active = !showingFullGraph && graphState?.graph?.highlights?.find(group => group.id === activeHighlight);
-  if (active) {
-    const layout = makeLayout(graphState);
-    const positions = active.members.map(id => layout.positions.get(id)).filter(Boolean);
-    if (positions.length) {
-      const left = Math.min(...positions.map(position => position.x));
-      const top = Math.min(...positions.map(position => position.y));
-      const right = Math.max(...positions.map(position => position.x + CARD_WIDTH));
-      const bottom = Math.max(...positions.map(position => position.y + CARD_HEIGHT));
-      const width = right - left + PADDING * 2;
-      const height = bottom - top + PADDING * 2;
-      const availableWidth = Math.max(1, viewport.clientWidth - 2);
-      const availableHeight = Math.max(1, viewport.clientHeight - 2);
-      zoom = clamp(Math.min(availableWidth / width, availableHeight / height, 1.25), MIN_ZOOM, MAX_ZOOM);
-      fitOnResize = true;
-      updateSurface();
-      const centerX = (left + right) / 2;
-      const centerY = (top + bottom) / 2;
-      viewport.scrollLeft = Math.max(0, canvasOffsetX + centerX * zoom - viewport.clientWidth / 2);
-      viewport.scrollTop = Math.max(0, canvasOffsetY + centerY * zoom - viewport.clientHeight / 2);
-      return;
-    }
-  }
   const availableWidth = Math.max(1, viewport.clientWidth - 2);
   const availableHeight = Math.max(1, viewport.clientHeight - 2);
   zoom = clamp(Math.min(availableWidth / worldWidth, availableHeight / worldHeight, 1.25), MIN_ZOOM, MAX_ZOOM);
@@ -264,15 +242,16 @@ function addPortMarker(point, type) {
   nodeLayer.append(marker);
 }
 
-function addEdges(state, positions, visibleIds) {
-  const links = graphLinks(state.graph);
+function edgeKey(edge) {
+  return `${edge.animation ? 'animation' : 'data'}|${edge.from}|${edge.to}`;
+}
+
+function addEdges(links, positions) {
   const outgoing = new Map();
   const incoming = new Map();
   for (const edge of links) {
     const sourceId = edge.from.split('.')[0];
     const destinationId = edge.to.split('.')[0];
-    if (visibleIds && (!visibleIds.has(sourceId) || !visibleIds.has(destinationId))) continue;
-    if (!positions.has(sourceId) || !positions.has(destinationId)) continue;
     if (!outgoing.has(sourceId)) outgoing.set(sourceId, []);
     if (!incoming.has(destinationId)) incoming.set(destinationId, []);
     outgoing.get(sourceId).push(edge);
@@ -284,14 +263,13 @@ function addEdges(state, positions, visibleIds) {
     const destinationId = edge.to.split('.')[0];
     const source = positions.get(sourceId);
     const destination = positions.get(destinationId);
-    if (!source || !destination) continue;
     const sourceEdges = outgoing.get(sourceId);
     const destinationEdges = incoming.get(destinationId);
     const start = edgePoint(source, sourceEdges.indexOf(edge), sourceEdges.length, 'right');
     const end = edgePoint(destination, destinationEdges.indexOf(edge), destinationEdges.length, 'left');
     const bend = Math.max(44, (end.x - start.x) * 0.48);
     const type = edge.animation ? 'animation' : 'data';
-    const key = `${type}|${edge.from}|${edge.to}`;
+    const key = edgeKey(edge);
     const path = svgElement('path', {
       class: `graph-edge ${type}-edge${selectedEdgeKey === key ? ' is-selected' : ''}`,
       d: `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`,
@@ -380,19 +358,14 @@ function renderGraph(state, select) {
     $('highlightNext').disabled = activeIndex === highlights.length - 1;
   }
   const members = new Set(active?.members ?? []);
-  const focusedMembers = active && !showingFullGraph ? members : null;
-  const layout = makeLayout(state);
+  const layout = makeLayout(state.graph, active && !showingFullGraph ? members : null);
   worldWidth = layout.width;
   worldHeight = layout.height;
   edgeLayer.setAttribute('viewBox', `0 0 ${worldWidth} ${worldHeight}`);
   edgeLayer.setAttribute('width', String(worldWidth));
   edgeLayer.setAttribute('height', String(worldHeight));
   edgeLayer.classList.remove('has-active-edge');
-  const edgeKeys = new Set([
-    ...state.graph.links.map((edge) => `data|${edge.from}|${edge.to}`),
-    ...state.graph.timeline.map((clip) => `animation|${clip.id}|${clip.target}`),
-  ]);
-  if (selectedEdgeKey && !edgeKeys.has(selectedEdgeKey)) selectedEdgeKey = null;
+  if (selectedEdgeKey && !layout.links.some(edge => edgeKey(edge) === selectedEdgeKey)) selectedEdgeKey = null;
   edgeLayer.classList.toggle('has-selected-edge', Boolean(selectedEdgeKey));
   edgeLayer.replaceChildren();
   nodeLayer.replaceChildren();
@@ -410,14 +383,13 @@ function renderGraph(state, select) {
     const position = layout.positions.get(item.id);
     if (!position) continue;
     const card = addCard(state, item, position, state.selected, select);
-    if (focusedMembers && !members.has(item.id)) card.hidden = true;
     if (active) {
       card.classList.add(members.has(item.id) ? 'is-highlighted' : 'is-dimmed');
       if (members.has(item.id)) card.setAttribute('aria-label', `${card.getAttribute('aria-label')} Member of ${active.name}.`);
     }
     nodeLayer.append(card);
   }
-  addEdges(state, layout.positions, focusedMembers);
+  addEdges(layout.links, layout.positions);
   if (active) for (const edge of edgeLayer.querySelectorAll('.graph-edge')) {
     const [, source, destination] = edge.dataset.edgeKey.split('|');
     const sourceId = source.split('.')[0];
@@ -512,6 +484,7 @@ export function initGraph(onFocus) {
     if (!editingHighlightId) for (let index = 2;
       graphState.graph.highlights?.some(group => group.id === id); index++) id = `${prefix}-${index}`;
     activeHighlight = id;
+    showingFullGraph = false;
     $('highlightDialog').close();
     graphChange?.([editingHighlightId ? 'highlight-update' : 'highlight-create',
       id, name, description, ...members], graphState.selected);

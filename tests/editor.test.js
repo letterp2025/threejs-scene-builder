@@ -164,6 +164,41 @@ test('named graph highlights explain one focused teaching step', async t => {
   assert.deepEqual(errors, []);
 });
 
+test('switching connected highlights refits cards and keeps the Inspector and links in sync', async t => {
+  const { page, file, click, command, errors } = await editor(t);
+  copyFileSync('sample-project/orange-grain/scene.graph.json', file);
+  cli('animate', file, 'reveal', 'ANM-opacity', 'merge', 'dOpacity=0.5');
+  cli('highlight-create', file, 'texture', 'Texture', '', 'grain', 'soften');
+  cli('highlight-create', file, 'finish', 'Finish', '', 'orange', 'fade', 'merge', 'reveal');
+  const original = readFileSync(file);
+  await command('open');
+  const zoom = () => page.textContent('#graphZoomValue');
+  const choose = id => page.selectOption('#highlightPicker', id);
+  await choose('texture');
+  const textureZoom = await zoom();
+  assert.equal(await page.locator('.data-edge.is-highlighted').count(), 1);
+  await click('[data-node-id="soften"]');
+  assert.equal(await page.textContent('#inspector h3'), 'soften');
+  await click('#graphZoomOut');
+  await choose('finish');
+  assert.equal(await page.locator('.data-edge.is-highlighted').count(), 2);
+  assert.equal(await page.locator('.animation-edge.is-highlighted').count(), 1);
+  assert.equal(await page.locator('.graph-edge').count(), 3);
+  await click('[data-node-id="reveal"]');
+  assert.equal(await page.textContent('#inspector h3'), 'reveal');
+  await click('#graphZoomIn');
+  await choose('texture');
+  assert.equal(await zoom(), textureZoom);
+  await click('#highlightView');
+  assert.equal(await page.locator('.graph-edge').count(), 6);
+  await click('#highlightNext');
+  assert.equal(await page.locator('.graph-card:visible').count(), 4);
+  await choose('');
+  assert.equal(await page.locator('.graph-edge').count(), 6);
+  assert.deepEqual(readFileSync(file), original);
+  assert.deepEqual(errors, []);
+});
+
 test('graph canvas pans at different zooms with the guide hidden and cards stay fixed', async t => {
   const { page, file, click, command, errors } = await editor(t);
   const original = readFileSync('sample-project/orange-grain/scene.graph.json');
@@ -205,6 +240,9 @@ test('move and resize panels, preserve drafts, cancel a drag, restore and reset'
   assert.equal(await page.locator('.data-edge').count(), 5);
   const original = readFileSync(file);
   await page.setViewportSize({ width: 960, height: 660 });
+  // The workspace ResizeObserver places the panels after the viewport changes.
+  await page.waitForFunction(() =>
+    document.querySelector('#sidebar').getBoundingClientRect().bottom === window.innerHeight);
   const box = selector => page.locator(selector).boundingBox();
   const preview = await box('#viewer');
   await page.fill('#inspector [name=opacity]', '0.23');
