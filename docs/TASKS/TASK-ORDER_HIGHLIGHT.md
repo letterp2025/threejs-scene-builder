@@ -47,10 +47,11 @@ Older graphs without `highlights` must continue to open as graphs with no highli
 ## User workflow
 
 1. Create a named highlight from a chosen set of graph entries, provide a readable name, and optionally add a short explanation. Authors can manage groups in the editor or through CLI commands.
-2. Open the **Highlights** control in the Scene graph panel and click a name.
-3. The listed cards become visually prominent. Unrelated cards and links recede but remain available as context. The group’s internal links and animation targets are easy to trace.
-4. Click the active name again or choose **Clear highlight** to return to the normal graph view. Selecting a card still selects it for the existing Inspector workflow.
-5. While constructing a graph, review a local recommendation when its structure matches a known pattern or the beginning of one. The suggestion identifies the pattern, the matched entries, and a possible next step. The author chooses whether to apply it.
+2. The Scene graph panel shows a persistent yellow line or marker when the graph has one or more saved highlight records. This indicates that the project's `highlights` array is populated, even when no group is currently active.
+3. Open the **Highlights** control in the Scene graph panel and click a name.
+4. The listed cards become visually prominent. Unrelated cards and links recede but remain available as context. The group’s internal links and animation targets are easy to trace.
+5. Click the active name again or choose **Clear highlight** to return to the normal graph view. The persistent yellow marker remains while the graph still has saved highlight records. Selecting a card still selects it for the existing Inspector workflow.
+6. While constructing a graph, review a local recommendation when its structure matches a known pattern or the beginning of one. The suggestion identifies the pattern, the matched entries, and a possible next step. The author chooses whether to apply it.
 
 ## Data ownership
 
@@ -70,6 +71,7 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 - Validate unique highlight IDs, nonblank names, nonempty member lists, unique member IDs, and that every member refers to an existing graph node or timeline clip.
 - CLI authoring must support creating, editing, listing, and removing highlights and their members. Invalid edits must fail before replacing the graph file.
 - The editor must provide a discoverable Highlights control in or beside the Scene graph toolbar and a clear way to author and manage the records.
+- Show a persistent yellow line or marker in the Scene graph panel whenever `highlights.length > 0`. It indicates saved highlight data exists; it must remain visible when no group is active and must not be confused with the active-group emphasis on graph cards and links. Hide it when the array is empty.
 - Activating a group emphasizes all member cards and the relevant internal data and animation links. Keep nonmembers visible at reduced emphasis so the surrounding graph remains understandable.
 - Highlighting is a view action. It must not change selection, connections, node values, animation timing, output, or rendered pixels. Normal selection and Inspector editing continue to work.
 - Support overlapping highlights. Only one group is active at a time; activating another replaces the current highlight, and a clear action restores the ordinary graph view.
@@ -101,6 +103,7 @@ Do not move project graphs or assets into this repository. Do not duplicate libr
 - The CLI can create, inspect, revise, and remove a named highlight. Validation rejects duplicate IDs or members, blank names, empty member lists, and missing graph-entry references without damaging the file.
 - Removing or renaming a node or timeline entry leaves highlight membership valid according to the documented cleanup rule.
 - The editor can create and manage highlights over nodes, elements, and animation clips.
+- A persistent yellow line or marker is visible when the graph has one or more saved highlight records, including when none is active, and absent when the array is empty.
 - Clicking a highlight name emphasizes every listed member and the links between them. Unrelated graph entries recede while remaining visible. Clearing the highlight restores the previous ordinary graph view.
 - Activating a highlight does not alter graph selection, Inspector values, graph data, preview pixels, or output. Selecting an entry after activating a highlight continues to work normally.
 - Keyboard users can reach, activate, and clear highlights and can identify highlighted membership without relying on color alone.
