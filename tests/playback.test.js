@@ -30,6 +30,20 @@ test('playback matches CLI plans across clip boundaries and backward seeks', () 
   assert.throws(() => playbackPlan(graph, '.'), /Overlapping clips/);
 });
 
+test('highlighting a transition and its clip preserves playback and validates members', () => {
+  const graph = create();
+  graph.nodes.push(item('a', 'NODE-background'), item('b', 'NODE-background'), item('edit', 'NODE-transition'));
+  graph.links.push({ from:'a.layer', to:'edit.from' }, { from:'b.layer', to:'edit.to' });
+  graph.output = 'edit.layer';
+  graph.timeline.push({ ...item('showB', 'ANM-transition'), target:'edit' });
+  const original = playbackPlan(graph, '.');
+  graph.highlights.push({ id:'transition', name:'A to B', members:['a', 'b', 'edit', 'showB'] });
+  assert.deepEqual(playbackPlan(graph, '.'), original);
+  assert.deepEqual(graph.highlights[0].members, ['a', 'b', 'edit', 'showB']);
+  graph.highlights[0].members.push('missing');
+  assert.throws(() => playbackPlan(graph, '.'), /duplicate or missing members/);
+});
+
 test('grain flicker moves the speckles independently of the mask', () => {
   const graph = create();
   graph.nodes.push(item('dust', 'ELM-grain-patches', { maskSeed:79, maskX:10 }));

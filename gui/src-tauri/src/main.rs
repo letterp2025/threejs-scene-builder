@@ -106,7 +106,8 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
         match args.first().map(String::as_str) {
             Some(
                 "list" | "read" | "new" | "set" | "settings" | "playback" | "add" | "animate"
-                | "output" | "remove" | "unpack" | "connect" | "disconnect" | "snapshot" | "export",
+                | "output" | "remove" | "unpack" | "connect" | "disconnect" | "snapshot" | "export"
+                | "suggest" | "highlight-create" | "highlight-update" | "highlight-remove",
             ) => (),
             _ => return Err("Unsupported graph operation".to_owned()),
         }
@@ -171,7 +172,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::write_png_file;
+    use super::{scene, write_png_file};
     use base64::Engine;
     use std::{
         fs,
@@ -187,6 +188,38 @@ mod tests {
         let directory = std::env::temp_dir().join(format!("scene-builder-export-{unique}"));
         fs::create_dir(&directory).expect("create temporary export directory");
         (directory.clone(), directory.join("frame-000000.png"))
+    }
+
+    #[test]
+    fn desktop_opens_a_scene_with_suggestions_and_edits_highlights() {
+        let (directory, _) = temporary_output();
+        let file = directory.join("scene.graph.json");
+        let run = |op: &str, params: &[&str]| {
+            let mut args = vec![op.to_owned(), file.to_string_lossy().into_owned()];
+            args.extend(params.iter().map(|value| value.to_string()));
+            tauri::async_runtime::block_on(scene(args))
+                .unwrap_or_else(|error| panic!("{op} failed: {error}"))
+        };
+        run("new", &[]);
+        run("add", &["base", "NODE-background"]);
+        run("output", &["base.layer"]);
+        run("suggest", &[]);
+        run("highlight-create", &["intro", "Intro", "Start here", "base"]);
+        let opened = run("read", &[]);
+        assert_eq!(opened["graph"]["highlights"][0]["members"][0], "base");
+        assert!(run("suggest", &[])["suggestions"].is_array());
+        assert!(run("playback", &[])["plan"]["operations"].is_array());
+        let updated = run("highlight-update", &["intro", "Base", "Background", "base"]);
+        assert_eq!(updated["graph"]["highlights"][0]["name"], "Base");
+        let removed = run("highlight-remove", &["intro"]);
+        assert_eq!(removed["graph"]["highlights"], serde_json::json!([]));
+        fs::remove_dir_all(directory).expect("remove temporary scene");
+    }
+
+    #[test]
+    fn desktop_rejects_unknown_graph_operations() {
+        let result = tauri::async_runtime::block_on(scene(vec!["unknown".to_owned()]));
+        assert_eq!(result.unwrap_err(), "Unsupported graph operation");
     }
 
     #[test]

@@ -10,7 +10,7 @@ import '../gui/build.mjs';
 
 const cli = (...args) => JSON.parse(execFileSync(process.execPath, ['cli/main.js', ...args], { maxBuffer: 16 << 20 }));
 
-async function editor(t) {
+async function editor(t, { initialGraph, rejectSuggestions = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'scene-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'scene.graph.json');
@@ -42,7 +42,15 @@ async function editor(t) {
       }
       return;
     }
-    if (cmd === 'initial_graph') return null;
+    if (cmd === 'initial_graph') {
+      if (!initialGraph) return null;
+      initialGraph(file);
+      return file;
+    }
+    if (cmd === 'scene' && args[0] === 'suggest' && rejectSuggestions) {
+      rejectSuggestions = false;
+      throw new Error('Unsupported graph operation');
+    }
     if (cmd === 'choose') return file;
     if (cmd === 'choose_png_export') {
       if (cancelPngExport) return null;
@@ -67,6 +75,7 @@ async function editor(t) {
   const click = selector => page.locator(selector).click();
   const idle = () => page.waitForSelector('body:not([aria-busy])');
   const command = async id => { await click('#file'); await click('#' + id); await idle(); };
+  await page.waitForSelector('#catalog .entry', { state: 'attached' });
   await idle();
   return {
     page, file, click, idle, command, errors, children,
@@ -75,6 +84,28 @@ async function editor(t) {
     pngWriteCount() { return pngWriteCount; },
   };
 }
+
+test('a rejected suggestion request still opens the initial graph and preview', async t => {
+  const { page, command, errors } = await editor(t, {
+    initialGraph(file) {
+      cli('new', file, 'width=160', 'height=90');
+      cli('add', file, 'base', 'NODE-background');
+      cli('output', file, 'base.layer');
+      cli('highlight-create', file, 'intro', 'Intro', 'Start here', 'base');
+    },
+    rejectSuggestions: true,
+  });
+  assert.equal(await page.textContent('#status'), 'Ready');
+  assert.equal(await page.isVisible('.graph-card[data-node-id="base"]'), true);
+  assert.equal(await page.isVisible('#previewStage canvas'), true);
+  assert.equal(await page.isEnabled('#play'), true);
+  assert.match(await page.textContent('#catalog'), /Suggestions unavailable/);
+  await page.selectOption('#highlightPicker', 'intro');
+  assert.equal(await page.textContent('#highlightGuideDescription'), 'Start here');
+  await command('reload');
+  assert.doesNotMatch(await page.textContent('#catalog'), /Suggestions unavailable/);
+  assert.deepEqual(errors, []);
+});
 
 test('named graph highlights explain one focused teaching step', async t => {
   const { page, file, click, idle, command, errors } = await editor(t);

@@ -7,7 +7,8 @@ export function playbackPlan(graph, dir) {
   // Let the editor preview a complete output while another transition is being connected.
   check(graph.output, 'Choose an output with output FILE instance.layer');
   build(graph, dir, 0, true);
-  const plan = build({ ...graph, timeline: [] }, dir, 0, true);
+  // The static base has no clips, so omit their validated highlight references too.
+  const plan = build({ ...graph, timeline: [], highlights: [] }, dir, 0, true);
   for (const op of plan.operations) {
     if (!op.asset) continue;
     if (op.implementation === 'videoSource') {

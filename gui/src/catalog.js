@@ -26,6 +26,11 @@ export function catalog(state, change) {
   list.replaceChildren();
   const query = $('search').value.trim().toLowerCase();
   const selected = state.graph?.nodes.find(n => n.id === state.selected);
+  if (state.suggestionError && !query) {
+    const warning = el('p', 'Suggestions unavailable. Reload the scene to retry.');
+    warning.title = state.suggestionError;
+    list.append(warning);
+  }
   if (state.suggestions?.length && !query) {
     list.append(el('h3', 'Known patterns'));
     for (const suggestion of state.suggestions) {

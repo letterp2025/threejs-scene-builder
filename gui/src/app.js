@@ -83,8 +83,14 @@ function select(id) {
 }
 
 async function refresh(op = 'read', tab) {
+  state.suggestions = [];
+  state.suggestionError = '';
   redraw(op);
-  state.suggestions = (await cli('suggest', state.file)).suggestions;
+  try {
+    state.suggestions = (await cli('suggest', state.file)).suggestions;
+  } catch (error) {
+    state.suggestionError = String(error);
+  }
   catalog(state, change);
   return editor.refresh(op, tab);
 }
