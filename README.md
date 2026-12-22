@@ -29,6 +29,7 @@ Use a fresh path for `new`. Open an existing graph with the last command. Output
 - [Node capabilities](docs/NODE_CAPABILITIES.md) maps supported properties to code and records the Orange Grain comparison. Open [Orange Grain](sample-project/orange-grain/scene.graph.json), [Film Wear](sample-project/film-wear/scene.graph.json), [Orbit](sample-project/orbit/scene.graph.json) or [Crystal](sample-project/crystal/scene.graph.json) with the desktop editor.
 - [Three.js and Fusion study](docs/STUDY/THREEJS_AND_FUSION_PROCEDURAL_NODES.md) compares their roles and recommends a focused property and feature model for the procedural node system.
 - [Node-based media builder future study](docs/STUDY/NODE_BASED_MEDIA_BUILDER_FUTURE.md) records the current Three.js rendering path and explores growing the system into a broader node-based video and animation editor with a CLI and possible audio support.
+- [Video editing nodes task order](docs/TASKS/TASK-ORDER_VIDEO_EDITING_NODES.md) plans a first local-footage workflow, timeline integration and CLI video export while preserving backend-neutral node references.
 - [Fusion node catalog and focus](docs/STUDY/FUSION_NODE_CATALOG_AND_FOCUS.md) lists documented Fusion 21.1 built-ins and Krokodove tools, with guidance on what to build, defer or skip.
 - [Masked grain walkthrough](cli/README.md#grain-patches) builds soft patches of grain on black with three nodes or one reusable element.
 - [CLI and graph format](cli/README.md) covers discovery, connections, editing and rendering.
