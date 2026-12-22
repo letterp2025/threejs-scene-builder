@@ -35,10 +35,38 @@ Our **scene graph** is the project's JSON recipe. A Three.js **`Scene`** is a gr
 
 The editor's node diagram is drawn with HTML and SVG in [`gui/src/graph.js`](../../gui/src/graph.js). It presents the project recipe. Three.js draws the scene preview.
 
+## Project references and implementations are separate
+
+The `ref` in a project graph is backend-neutral. It names a reusable library definition by its public node ID. The project instance stores that ID, its version and the chosen property values. It carries no JavaScript module path or Three.js class name:
+
+```json
+{
+  "id": "shotChange",
+  "ref": "NODE-transition",
+  "version": "1.0.0",
+  "props": {
+    "effect": "cross-dissolve",
+    "progress": 0,
+    "direction": "right",
+    "feather": 0,
+    "color": "#000000",
+    "matte": "#000000"
+  }
+}
+```
+
+The shared definition in [`library/nodes/NODE-transition/node.json`](../../library/nodes/NODE-transition/node.json) describes its ports and property schema. It also contains `"implementation": "transition"`. The graph builder looks up that definition, validates the instance, and adds the implementation key to a temporary runtime operation. Shared rendering code dispatches the operation to the transition implementation.
+
+That key is a route to shared behavior. The visual transition currently uses Three.js. A future video source or audio gain node could route to a media decoder or audio processor while keeping the same kind of project reference. The project graph therefore refers to a library capability. The runtime decides which shared subsystem executes it.
+
+In the current system, each executable `NODE` definition has an implementation key. The saved project instance does not repeat it. `ANM` entries describe tracks sampled by the shared motion evaluator, and `ELM` entries expand into their constituent nodes. Their behavior comes from those shared systems and child node definitions.
+
+For naming, **project runtime** can mean the whole system that reads and executes a graph. **Three.js renderer** can mean the visual backend specifically. **Implementation key** names the shared handler selected by a node definition. Keeping those terms separate will help as media and audio processing join the visual path.
+
 ## How a frame travels through the current system
 
 1. A project graph stores settings, nodes, links, animation clips and the selected output as data.
-2. [`cli/graph.js`](../../cli/graph.js) validates the graph, follows connections, and resolves library entries into render operations.
+2. [`cli/graph.js`](../../cli/graph.js) validates the graph, follows connections, and resolves library entries into runtime operations with implementation keys.
 3. [`cli/browser/motion.js`](../../cli/browser/motion.js) samples the animation values for the requested frame.
 4. [`cli/browser/render.js`](../../cli/browser/render.js) maps operations to shared rendering implementations and creates their layers.
 5. Three.js renders the connected operations into textures and combines them into the final image.
