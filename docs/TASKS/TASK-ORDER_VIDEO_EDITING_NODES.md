@@ -7,13 +7,13 @@
 
 ## Objective
 
-Let project graphs use local video footage as timed frame sources, combine decoded frames with existing visual nodes, scrub the whole project with one universal playhead, and render a playable video through the CLI.
+Let project graphs use local video footage as timed frame sources, combine decoded frames with existing visual nodes, scrub the whole project with one universal playhead, and render a playable video through the CLI. Build the media path from replaceable stage adapters so the project format and node definitions do not become tied to FFmpeg, Three.js, a browser API or another media implementation.
 
-Keep project references backend-neutral. A project node instance points to a versioned library definition. The definition maps to shared behavior through an implementation key. Three.js remains the visual renderer for generated graphics and composited frames. Video decoding, media timing and file encoding can use other shared runtime components selected by a feasibility phase.
+Keep project references backend-neutral. A project node instance points to a versioned library definition. The definition maps to shared behavior through an implementation key. Three.js remains the visual renderer for generated graphics and composited frames. Video demuxing, decoding, media timing, frame transfer, encoding and container muxing use shared runtime components behind stable contracts. A feasibility phase selects the first adapters; FFmpeg is the suggested first candidate, not a permanent project dependency.
 
 Each video node instance defines its own source range and when it contributes frames. The global playhead asks the graph for one project frame, and the runtime evaluates all nodes at that time. This pass adds a simple universal scrubber and API support. It does not add per-layer clip lanes or a track-based timeline editor.
 
-The first implementation should prove a small video workflow end to end. It should also establish contracts that future audio nodes can reuse without adding audio editing to this task.
+The first implementation should prove a small video workflow end to end. It should also establish contracts that future audio nodes can reuse without adding audio editing to this task. Each stage must be replaceable independently: for example, a decoder and an encoder may come from different backends.
 
 ## First workflow
 
@@ -32,6 +32,7 @@ For the first slice, support node-owned timing at unit playback speed and a smal
 - Keep the source video and any generated previews or renders with that owning project. Resolve asset paths using the existing project-relative asset rules and report missing or unsupported files before rendering.
 - Keep reusable node definitions and runtime implementations in this repository. A `NODE-video-source` definition may map to shared media code, while the project graph stores its stable `ref`, version, properties and connections.
 - Keep the `ref` separate from renderer or backend implementation details. A node definition can route to the visual renderer, video media handling or a future audio processor.
+- Keep backend names, command-line flags, native handles and tool-specific configuration out of graph JSON and reusable node definitions. Runtime or export configuration may select an adapter and output profile; diagnostics and render receipts may record which adapter and version were used.
 - Keep timing in project data and evaluate it from one absolute project frame. A video source node instance defines its own visible interval and source-time mapping through properties rather than a separate video-track clip record.
 - Keep CLI and desktop semantics aligned. They may host the runtime differently, but a project frame must map to the same source time and visual result.
 - Use synthetic or openly generated fixtures for tests. Keep user media and project-specific graphs out of the shared library.
@@ -46,6 +47,11 @@ For the first slice, support node-owned timing at unit playback speed and a smal
 - Inspect and validate source duration, dimensions, timestamps or frame rate, rotation/orientation metadata, and audio presence. Audio tracks are outside this task, but source audio must be reported so it is not silently misrepresented as part of the rendered video.
 - Select a shared decoding and export path that works for both the CLI's browser-based runtime and the Tauri editor. The runtime may use a media backend alongside Three.js.
 - Test codec and container support on the actual supported CLI browser and desktop WebView. Do not assume that browser support is identical across them.
+- Define replaceable, backend-neutral contracts for at least media inspection/demuxing, frame decoding, project-time frame requests, rendered-frame delivery, video encoding and container muxing. Keep scheduling and graph evaluation in the shared project runtime. Adapters may combine internal steps when a tool requires it, but the contracts must let decode, encode and mux implementations be changed independently.
+- Define common frame and timing values at adapter boundaries: integer project-frame index, rational project frame rate/time base, source presentation timestamp, frame dimensions, pixel format, color metadata, row layout and frame ownership/lifetime. Do not expose an adapter's native frame or timestamp types to graph JSON or node behavior.
+- Define capability reporting for available decoders, encoders, containers and optional hardware paths. Choose adapters from runtime/export configuration, provide actionable unsupported-capability errors, and make any fallback visible in diagnostics rather than silently changing export behavior.
+- Keep hardware acceleration optional and measured. Benchmark end-to-end render throughput, seek latency, memory use and frame-transfer/readback costs; do not assume a hardware path is always faster or available.
+- Do not implement a project-owned codec or container format. Use established external media implementations behind adapters.
 - Preflight unavailable decoders, unsupported formats, invalid timing, unreadable assets and export failures. Give errors that identify the source node or project asset.
 - Define ownership and disposal for decoded frames, textures, decoder queues, caches and temporary output. Avoid retaining video frames across graph revisions after they become unreachable.
 
@@ -63,15 +69,17 @@ For the first slice, support node-owned timing at unit playback speed and a smal
 - Provide one universal playhead with frame-accurate scrub, play, pause and current-frame feedback. Seeking the playhead samples all time-aware nodes. Keep timing configuration in node properties and CLI/API operations, without adding video track lanes, clip blocks or layer-based trim controls.
 - Keep preview seeking frame-addressable. Playback may skip display frames under load, while seeking and export still request the exact project frame.
 - Let the CLI render an inclusive frame range and encode one playable output container with a supported video codec. Report selected codec, dimensions, frame rate and output duration.
+- Separate output intent (container, codec, dimensions, frame rate, quality and audio policy) from backend-specific options. Keep adapter selection in runtime/export configuration and record the chosen adapters, versions, capabilities and relevant settings in diagnostics or the render receipt.
+- Treat encoding and muxing as distinct responsibilities in the contracts: the encoder compresses ordered frames with explicit timestamps; the muxer packages encoded packets and stream metadata into a playable file. An adapter may wrap both, but callers must not depend on a combined tool-specific API.
 - Make output reproducible for a fixed project, source media, runtime versions and render settings. Record enough runtime and source information in the render receipt to diagnose mismatches.
 
 ## Implementation phases
 
 ### 1. Prove the media path and settle contracts
 
-Create a small test graph and synthetic video fixture. Compare candidate source and export approaches for the CLI and desktop WebView. Options may include browser media elements and `VideoTexture`, WebCodecs with required container handling, or a native shared media backend. Measure exact seeking, reverse/random access, export, codec coverage, resource cleanup and frame parity.
+Create a small test graph and synthetic video fixture. Compare candidate source and export approaches for the CLI and desktop WebView. Evaluate FFmpeg as the initial candidate, GStreamer, browser media elements with `VideoTexture`, WebCodecs with separate container handling, and suitable native shared media APIs. Compare decode and encode independently; one implementation need not own the whole pipeline. Measure exact seeking, reverse/random access, end-to-end export throughput, codec/container coverage, pixel-transfer cost, hardware acceleration availability, packaging/operational fit, resource cleanup and frame parity.
 
-Choose a first supported input/output set based on those checks. Define source-frame semantics, node-owned timing properties and port types before implementing a large node catalog. Keep schema-1 graphs valid. Record the backend behind definition-level implementation keys.
+Choose the first adapters and supported input/output set based on those checks. FFmpeg may be the first production adapter if it gives the best practical CLI/export baseline; keep the interfaces implementation-neutral so a faster or better-supported adapter can replace or complement it. Define source-frame semantics, node-owned timing properties, common frame/time values and port types before implementing a large node catalog. Keep schema-1 graphs valid. Record node behavior behind definition-level implementation keys, and record media adapter selection only in runtime/export configuration and diagnostics.
 
 ### 2. Add project and library support
 
@@ -79,7 +87,7 @@ Add versioned node definitions and CLI graph operations for video sources and no
 
 ### 3. Decode and sample video frames
 
-Load sources, request the exact frame for a project sample time, convert the decoded frame into a visual layer for existing transform/composite/transition nodes, and release resources when appropriate. Verify deterministic behavior under sequential playback, reverse seeks and repeated frame requests.
+Load sources through the selected demux/decode adapter, request the exact frame for a project sample time, convert the decoded frame through the common frame contract into a visual layer for existing transform/composite/transition nodes, and release resources when appropriate. Verify deterministic behavior under sequential playback, reverse seeks and repeated frame requests. Preserve an adapter seam so another decoder can be substituted without changing graph nodes.
 
 ### 4. Add node-owned timing and the universal playhead
 
@@ -87,7 +95,7 @@ Represent video source intervals through node properties. Make one project playh
 
 ### 5. Add CLI and desktop render/export parity
 
-Render selected frames and a frame range through the CLI, then encode the supported playable output. Integrate editor preview, seeking, save/reopen and export. Compare frame content and timing between CLI and desktop at the project's supported aspect ratios and frame rates.
+Render selected frames and a frame range through the CLI, pass ordered frames and timestamps through the selected encoder and muxer adapters, then finalize the supported playable output. Integrate editor preview, seeking, save/reopen and export. Compare frame content and timing between CLI and desktop at the project's supported aspect ratios and frame rates. Compare the selected backend against the feasibility baseline, and verify the export still uses the same project graph when adapters are changed.
 
 ## Boundaries
 
@@ -96,11 +104,17 @@ Render selected frames and a frame range through the CLI, then encode the suppor
 - Do not replace the current graph source with custom JavaScript, HTML or backend-specific node instances.
 - Do not store project media, renders or private sample graphs in the shared library.
 - Do not require Three.js to decode, schedule or encode every kind of media. Keep visual rendering and media handling behind the shared project runtime contracts.
+- Do not bind the project schema, node properties or transition logic to FFmpeg or any other media tool. Backend-specific command strings and native handles belong inside adapters.
+- Do not require every stage to use the same backend. Keep the frame/time contracts stable so decoding, encoding and muxing can be mixed or replaced where supported.
 - Keep this pass code-focused. Defer long user guides, walkthroughs and capability prose until the project model and controls stabilize. Node manifests, schema, CLI help, diagnostics and regression tests remain implementation requirements.
 
 ## Acceptance checks
 
 - [ ] Existing schema-1 graphs load, preview and render with unchanged node and animation behavior.
+- [ ] The media runtime exposes stable, backend-neutral contracts for demux/inspection, decode/frame requests, frame delivery, encode and mux; tool-specific types and options do not leak into graph JSON or node definitions.
+- [ ] At least one tested backend combination can be selected through runtime/export configuration, and replacing a decoder or export adapter does not require changing a project graph, node definition or transition behavior.
+- [ ] A feasibility comparison records why the first backend combination was selected, including end-to-end throughput, seek behavior, platform support, frame-transfer cost, codec/container support and hardware-path availability. FFmpeg is evaluated as the suggested first candidate; no universal performance claim is assumed.
+- [ ] Export timestamps use the common project-time contract. The encoder receives ordered rendered frames and explicit timestamps; the muxer produces a finalized playable container. The render receipt identifies the adapters and versions used.
 - [ ] A project can reference a valid local video asset and reports missing, unreadable and unsupported sources before export.
 - [ ] A tested video source node can be assigned a source range, project start frame and visible duration. Its metadata and frame mapping are inspectable in the graph or CLI output.
 - [ ] The universal playhead can scrub and play the project. At a requested frame, every timed node evaluates against the same project time.
@@ -121,3 +135,9 @@ Render selected frames and a frame range through the CLI, then encode the suppor
 - [Typography effects](TASK-ORDER_TYPOGRAPHY_EFFECTS.md)
 - [Three.js CLI node authoring](TASK-ORDER_THREEJS_CLI.md)
 - [Node capabilities](../NODE_CAPABILITIES.md)
+
+### External implementation references
+
+- [FFmpeg command-line documentation](https://ffmpeg.org/ffmpeg.html)
+- [GStreamer features and platform media integrations](https://gstreamer.freedesktop.org/features/)
+- [MDN WebCodecs API](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)
