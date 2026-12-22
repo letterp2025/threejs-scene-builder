@@ -7,6 +7,7 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 - **File** opens the scene menu. Choose **New scene** for a blank graph, **New grain scene** for a grain layer, or **Open scene** for an existing graph. Use a fresh filename when creating a scene.
 - **Preview** shows the image with playback and clip lanes directly underneath.
 - **Scene graph** shows nodes, elements and animations. Solid arrows carry data. A dashed arrow points from an animation to its target.
+- **Highlights** in the Scene graph toolbar lists saved named groups. Select a name to emphasize its cards and internal links. **Show highlights** hides or restores that emphasis; its yellow underline indicates saved highlights even while the emphasis is hidden. **New**, **Edit**, and **Remove** manage groups. Choose member cards and clips in the editor form.
 - The right sidebar holds **Inspector**, **Library** and **Project**. Use the arrow keys to switch tabs when a tab has focus.
 
 ### Arrange your workspace
@@ -27,6 +28,8 @@ Moving Preview between windows pauses playback at the current frame. Press **Pla
 4. Select a target card, open **Library** and choose an animation. Select its timeline bar or graph card to adjust timing.
 5. In **Project**, set width, height, frame rate and total frames. Duration in seconds follows these values. Saving settings preserves explicit clip lengths.
 6. Use **File → Reload** after CLI changes. Use one writer per graph.
+
+The Library shows known construction patterns when its search is empty. A partial match names the entries it found and offers one next action. A complete match explains the recognized construction. The shared patterns live in `library/patterns/`; accepting a suggestion performs the listed graph edit.
 
 The Inspector groups optional fields under **Advanced** and **Expert**. Select **Unpack into nodes** on a saved element to edit its underlying operations. This replaces that instance in the project graph. See the [sample walkthroughs](../USER_GUIDE.md#explore-the-visual-library).
 

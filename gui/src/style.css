@@ -87,6 +87,21 @@ label:has(.dip-presets) { flex-wrap:wrap }
 .graph-edge:focus-visible,.graph-edge.is-active,.graph-edge.is-selected { opacity:1; stroke-width:3px }
 #graphEdges.has-active-edge .graph-edge:not(.is-active):not(.is-selected) { opacity:.14 }
 #graphEdges.has-selected-edge .graph-edge:not(.is-selected) { opacity:.14 }
+.graph-edge.is-dimmed { opacity:.12 }
+.graph-edge.is-highlighted { stroke:#ffdb27; stroke-width:3px; opacity:1 }
+#highlightShow.has-highlights { border-bottom:4px solid #ffdc00 }
+#highlightPicker { max-width:145px; min-width:72px; background:#20252c; color:var(--ink); border:1px solid #59636f; border-radius:3px }
+.highlight-label { font-size:11px; color:var(--muted) }
+#highlightDialog { width:min(460px,calc(100vw - 32px)); max-height:80vh; border:1px solid #697482; border-radius:8px; background:#242a31; color:var(--ink); box-shadow:0 18px 60px #000a }
+#highlightDialog::backdrop { background:#0009 }
+#highlightForm { display:grid; gap:12px; margin:0 }
+#highlightForm label { display:grid; gap:5px }
+#highlightForm input:not([type=checkbox]),#highlightForm textarea { width:100%; box-sizing:border-box; padding:7px; background:#15191f; color:var(--ink); border:1px solid #626d79; border-radius:4px }
+#highlightForm fieldset { min-height:0; border:1px solid #4b5662 }
+#highlightMembers { display:grid; gap:3px; max-height:240px; overflow:auto }
+#highlightMembers label { display:flex; align-items:center; gap:8px; padding:3px }
+#highlightMembers label:has(input:focus-visible) { outline:2px solid var(--blue) }
+.highlight-actions { display:flex; justify-content:flex-end; gap:8px }
 #graphNodes { z-index:1; pointer-events:none }
 .graph-port-marker { position:absolute; z-index:3; width:8px; height:8px; transform:translate(-50%,-50%); border:1px solid #14171b; border-radius:50%; background:#a9bacf; pointer-events:none }
 .graph-port-marker.animation-port { background:#bda0ff }
@@ -97,6 +112,8 @@ label:has(.dip-presets) { flex-wrap:wrap }
 .graph-card:hover { border-color:var(--kind); background:#303740; box-shadow:0 5px 15px #0008 }
 .graph-card[aria-pressed=true] { border-color:var(--kind); background:#343c45; box-shadow:0 0 0 2px color-mix(in srgb,var(--kind) 55%,transparent),0 5px 16px #0009 }
 .graph-card.is-related { border-color:var(--kind); box-shadow:0 0 0 2px color-mix(in srgb,var(--kind) 40%,transparent) }
+.graph-card.is-dimmed { opacity:.3 }
+.graph-card.is-highlighted { border-color:#ffdc00; box-shadow:0 0 0 2px #ffdc00,0 5px 16px #0009 }
 .graph-card-top { min-height:17px; display:flex; align-items:center; justify-content:space-between; gap:6px }
 .graph-card-kind { color:var(--kind); font-size:10px; font-weight:700; letter-spacing:.07em; line-height:1; text-transform:uppercase }
 .graph-card-status { display:flex; align-items:center; gap:4px; min-width:0 }

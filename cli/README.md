@@ -93,6 +93,25 @@ In Inspector, select **patches** to change coverage, scale, softness or seed. Se
 
 Success writes a JSON object with `ok: true` to stdout. Errors return exit code 1 and JSON on stderr. For example, if `bg/field.sampleSize` cannot divide the dimensions, set a common divisor on `bg`. Invalid edits fail before replacing the graph. Use one writer per graph.
 
+## Highlights and suggestions
+
+Name a set of graph instance IDs to explain a construction in the editor:
+
+```powershell
+node cli/main.js highlight-add scene.graph.json title-reveal "Title reveal" title fade
+node cli/main.js highlight-list scene.graph.json
+node cli/main.js highlight-update scene.graph.json title-reveal "Title reveal" "How the title appears" title fade
+node cli/main.js highlight-member scene.graph.json title-reveal add backdrop
+node cli/main.js highlight-member scene.graph.json title-reveal remove backdrop
+node cli/main.js highlight-remove scene.graph.json title-reveal
+```
+
+`highlight-set FILE ID name=... description=...` edits labels without changing members. `highlight-members FILE ID MEMBER...` replaces the member list. Members can be node, element, or animation instance IDs. Removing an instance removes it from its highlights; empty highlights are removed. Unpacking an element replaces its membership with the child node IDs.
+
+`highlight-create FILE ID NAME DESCRIPTION MEMBER...` saves a name, description, and members in one edit. The desktop form uses this command; `highlight-add` is the shorter command when no description is needed.
+
+`patterns` lists curated structures from the [shared pattern catalog](../library/patterns/README.md). `suggest FILE` reports complete and partial matches with evidence and a proposed CLI action. Suggestions use library references, connections, and animation targets; they do not modify the graph. Project highlights stay in the owning graph and do not automatically enter the shared catalog.
+
 ## Blend and filter a layer
 
 ```powershell
@@ -118,4 +137,5 @@ Use `inspect NODE-composite` for all 26 mode IDs. Filters take a layer at `sourc
 - `nodes` contains instances with unique `id`, stable definition `ref`, `version` and explicit `props`. IDs start with a letter followed by letters, digits, underscores or hyphens. An image node accepts a PNG or JPEG below the graph directory, for example `file=assets/plate.png`. A [video source](#video) is transparent outside `[startFrame, startFrame + durationFrames)`. Omit duration on add to fill the remaining project frames.
 - `links` stores pairs such as `{"from":"bg.layer","to":"subject.background"}`. Connect matching types. A port has one writer and the graph must be acyclic.
 - `timeline` contains animation instances with a `target` instance ID. See [track rules](../library/animations/README.md). `output` selects one layer. Drafts may have no output.
+- `highlights` contains optional named groups such as `{"id":"title-reveal","name":"Title reveal","members":["title","fade"]}`. `description` is optional. New graphs contain an empty array; reading an older graph without it supplies an empty array in memory. Each member must name an existing node or timeline instance. Highlights affect only the editor view.
 - [Catalog](catalog.js) derives schemas from trusted manifests. [Graph evaluation](graph.js) expands elements and resolves dependencies. [Rendering](render.js) fulfills local browser module requests in memory. If a render fails, check the browser path, WebGL 2 support, image decoding and output dimensions. The tool needs no persistent server or per-scene script.

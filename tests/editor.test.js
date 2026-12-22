@@ -76,6 +76,46 @@ async function editor(t) {
   };
 }
 
+test('named graph highlights persist and the overlay toggles independently', async t => {
+  const { page, file, click, idle, command, errors } = await editor(t);
+  await command('create');
+  await click('.entry.element[title^="ELM-noise-grain "]');
+  await idle();
+  await click('#highlightNew');
+  await page.fill('#highlightName', 'Grain focus');
+  assert.equal(await page.locator('#highlightMembers input:checked').count(), 1);
+  await click('#highlightForm button[type=submit]');
+  await idle();
+  assert.deepEqual(cli('read', file).graph.highlights[0].members, ['noise-grain']);
+  await click('#highlightEdit');
+  await page.fill('#highlightName', 'Grain texture');
+  await page.fill('#highlightDescription', 'This element supplies the grain layer.');
+  await click('#highlightForm button[type=submit]');
+  await idle();
+  assert.equal(cli('read', file).graph.highlights[0].description, 'This element supplies the grain layer.');
+  assert.equal(await page.locator('#highlightShow.has-highlights').count(), 1);
+  assert.equal(await page.locator('.graph-card.is-highlighted').count(), 1);
+  await click('#highlightShow');
+  assert.equal(await page.locator('.graph-card.is-highlighted').count(), 0);
+  assert.equal(await page.locator('#highlightShow.has-highlights').count(), 1);
+  await click('#highlightShow');
+  assert.equal(await page.locator('.graph-card.is-highlighted').count(), 1);
+  await click('#highlightRemove');
+  await idle();
+  assert.equal(cli('read', file).graph.highlights.length, 0);
+  assert.equal(await page.locator('#highlightShow.has-highlights').count(), 0);
+  cli('add', file, 'grain', 'NODE-texture-grain');
+  await command('reload');
+  await click('#libraryTab');
+  const suggestion = page.locator('.entry.pattern').filter({ hasText: 'Add NODE-mask-noise' });
+  assert.equal(await suggestion.count(), 1);
+  assert.match(await suggestion.textContent(), /grain \(NODE-texture-grain\)/);
+  await suggestion.click();
+  await idle();
+  assert.ok(cli('read', file).graph.nodes.some(node => node.id === 'mask' && node.ref === 'NODE-mask-noise'));
+  assert.deepEqual(errors, []);
+});
+
 test('move and resize panels, preserve drafts, cancel a drag, restore and reset', async t => {
   const { page, file, click, command, errors } = await editor(t);
   writeFileSync(file, readFileSync('sample-project/orange-grain/scene.graph.json'));

@@ -1,0 +1,12 @@
+{
+  "id": "transform-motion",
+  "name": "Transform motion",
+  "description": "Animate the position, scale, or angle of a transform.",
+  "nodes": [
+    { "key": "transform", "ref": "NODE-transform", "version": "1.0.0" }
+  ],
+  "links": [],
+  "animations": [
+    { "key": "motion", "ref": "ANM-transform-2d", "version": "1.0.0", "target": "transform" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "grain-patches",
+  "name": "Grain patches",
+  "description": "Combine grain and a noise mask through a composite.",
+  "nodes": [
+    { "key": "grain", "ref": "NODE-texture-grain", "version": "1.1.0" },
+    { "key": "mask", "ref": "NODE-mask-noise", "version": "1.1.0" },
+    { "key": "blend", "ref": "NODE-composite", "version": "1.1.0" }
+  ],
+  "links": [
+    { "from": "grain.layer", "to": "blend.foreground" },
+    { "from": "mask.layer", "to": "blend.mask" }
+  ],
+  "animations": [],
+  "element": "ELM-grain-patches",
+  "elementVersion": "1.0.0"
+}

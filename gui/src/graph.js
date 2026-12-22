@@ -23,6 +23,11 @@ let canvasOffsetX = 0;
 let canvasOffsetY = 0;
 let layoutKey = '';
 let selectedEdgeKey = null;
+let activeHighlight = null;
+let showHighlight = false;
+let highlightFile = null;
+let graphChange;
+let editingHighlightId = null;
 let initialized = false;
 let lastWidth = 0;
 let lastHeight = 0;
@@ -320,6 +325,24 @@ function renderGraph(state, select) {
   graphState = state;
   selectNode = select;
   if (!state?.graph) return;
+  if (highlightFile !== state.file) {
+    highlightFile = state.file;
+    activeHighlight = null;
+    showHighlight = false;
+  }
+  const highlights = state.graph.highlights ?? [];
+  if (!highlights.some(group => group.id === activeHighlight)) activeHighlight = null;
+  const picker = $('highlightPicker');
+  picker.replaceChildren(new Option('None', ''), ...highlights.map(group => new Option(group.name, group.id)));
+  picker.value = activeHighlight ?? '';
+  $('highlightShow').classList.toggle('has-highlights', highlights.length > 0);
+  $('highlightShow').setAttribute('aria-pressed', String(Boolean(activeHighlight && showHighlight)));
+  $('highlightShow').disabled = !activeHighlight;
+  $('highlightEdit').disabled = !activeHighlight;
+  $('highlightRemove').disabled = !activeHighlight;
+  $('highlightNew').disabled = !state.graph.nodes.length && !state.graph.timeline.length;
+  const active = showHighlight ? highlights.find(group => group.id === activeHighlight) : null;
+  const members = new Set(active?.members ?? []);
   const layout = makeLayout(state);
   worldWidth = layout.width;
   worldHeight = layout.height;
@@ -348,9 +371,20 @@ function renderGraph(state, select) {
   for (const item of allItems) {
     const position = layout.positions.get(item.id);
     if (!position) continue;
-    nodeLayer.append(addCard(state, item, position, state.selected, select));
+    const card = addCard(state, item, position, state.selected, select);
+    if (active) {
+      card.classList.add(members.has(item.id) ? 'is-highlighted' : 'is-dimmed');
+      if (members.has(item.id)) card.setAttribute('aria-label', `${card.getAttribute('aria-label')} Member of ${active.name}.`);
+    }
+    nodeLayer.append(card);
   }
   addEdges(state, layout.positions);
+  if (active) for (const edge of edgeLayer.querySelectorAll('.graph-edge')) {
+    const [, source, destination] = edge.dataset.edgeKey.split('|');
+    const sourceId = source.split('.')[0];
+    const destinationId = destination.split('.')[0];
+    edge.classList.add(members.has(sourceId) && members.has(destinationId) ? 'is-highlighted' : 'is-dimmed');
+  }
 
   for (const id of selectedEdgeEndpoints()) {
     nodeLayer.querySelector(`[data-node-id="${CSS.escape(id)}"]`)?.classList.add('is-related');
@@ -363,13 +397,75 @@ function renderGraph(state, select) {
   if (shouldFit) fitGraph();
 }
 
+function openHighlightEditor(group) {
+  editingHighlightId = group?.id ?? null;
+  $('highlightDialogTitle').textContent = group ? 'Edit graph highlight' : 'New graph highlight';
+  $('highlightName').value = group?.name ?? '';
+  $('highlightDescription').value = group?.description ?? '';
+  $('highlightError').hidden = true;
+  const members = $('highlightMembers');
+  members.replaceChildren();
+  for (const item of [...graphState.graph.nodes, ...graphState.graph.timeline]) {
+    const label = el('label');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.value = item.id;
+    check.checked = group?.members.includes(item.id) ?? item.id === graphState.selected;
+    label.append(check, el('span', `${item.id} (${item.ref})`));
+    members.append(label);
+  }
+  $('highlightDialog').showModal();
+  $('highlightName').focus();
+}
+
 export function initGraph(onFocus) {
   if (initialized) return;
   initialized = true;
   $('graphZoomIn').addEventListener('click', () => zoomAtCenter(1.25));
   $('graphZoomOut').addEventListener('click', () => zoomAtCenter(0.8));
   $('graphFit').addEventListener('click', fitGraph);
-  $('graphFocus').addEventListener('click', () => onFocus());
+  $('graphFocus').addEventListener('click', () => onFocus?.());
+  $('highlightPicker').addEventListener('change', event => {
+    activeHighlight = event.target.value || null;
+    showHighlight = Boolean(activeHighlight);
+    renderGraph(graphState, selectNode);
+  });
+  $('highlightShow').addEventListener('click', () => {
+    showHighlight = !showHighlight;
+    renderGraph(graphState, selectNode);
+  });
+  $('highlightNew').addEventListener('click', () => {
+    openHighlightEditor(null);
+  });
+  $('highlightEdit').addEventListener('click', () => {
+    const group = graphState.graph.highlights.find(item => item.id === activeHighlight);
+    if (group) openHighlightEditor(group);
+  });
+  $('highlightCancel').addEventListener('click', () => $('highlightDialog').close());
+  $('highlightForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const members = [...$('highlightMembers').querySelectorAll('input:checked')].map(input => input.value);
+    const name = $('highlightName').value.trim();
+    const error = !name ? 'Enter a highlight name.' : !members.length ? 'Choose at least one member.' : '';
+    $('highlightError').textContent = error;
+    $('highlightError').hidden = !error;
+    if (error) return;
+    const description = $('highlightDescription').value;
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'highlight';
+    const prefix = /^[a-z]/.test(base) ? base : `highlight-${base}`;
+    let id = editingHighlightId ?? prefix;
+    if (!editingHighlightId) for (let index = 2;
+      graphState.graph.highlights?.some(group => group.id === id); index++) id = `${prefix}-${index}`;
+    activeHighlight = id;
+    showHighlight = true;
+    $('highlightDialog').close();
+    graphChange?.([editingHighlightId ? 'highlight-update' : 'highlight-create',
+      id, name, description, ...members], graphState.selected);
+  });
+  $('highlightRemove').addEventListener('click', () => {
+    if (!activeHighlight) return;
+    graphChange?.(['highlight-remove', activeHighlight], graphState.selected);
+  });
   viewport.addEventListener('wheel', (event) => {
     if (!graphState?.graph) return;
     event.preventDefault();
@@ -393,7 +489,8 @@ export function initGraph(onFocus) {
   }
 }
 
-export function graphView(state, select) {
+export function graphView(state, select, change) {
+  graphChange = change;
   renderGraph(state, select);
   const graph = state?.graph;
   $('output').textContent = graph?.output ? `Output  /  ${graph.output}` : 'No output';

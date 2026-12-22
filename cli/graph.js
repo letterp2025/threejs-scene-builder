@@ -7,7 +7,7 @@ import pkg from '../package.json' with { type: 'json' };
 
 export const runtime = { builder: pkg.version, three: pkg.dependencies.three };
 export function create() {
-  return { schema: 1, runtime, settings: defaults(settings), nodes: [], links: [], timeline: [], output: null };
+  return { schema: 1, runtime, settings: defaults(settings), nodes: [], links: [], timeline: [], highlights: [], output: null };
 }
 
 function fields(obj, names, label) {
@@ -19,7 +19,7 @@ function fields(obj, names, label) {
 // Only fill newly introduced controls. Missing original fields still fail validation.
 export function upgrade(graph) {
   if (!Array.isArray(graph?.nodes)) return graph;
-  let changed = false;
+  let changed = !Object.hasOwn(graph, 'highlights');
   const nodes = graph.nodes.map(node => {
     if (!node?.props || Array.isArray(node.props) || typeof node.props !== 'object') return node;
     const def = definition(node.ref);
@@ -37,7 +37,7 @@ export function upgrade(graph) {
     }
     return { ...node, version: def.version, props };
   });
-  return changed ? { ...graph, nodes } : graph;
+  return changed ? { ...graph, nodes, highlights: graph.highlights ?? [] } : graph;
 }
 
 const formats = {
@@ -133,6 +133,10 @@ export function unpack(graph, id) {
   graph.nodes.splice(graph.nodes.indexOf(element), 1, ...flat);
   graph.links = edges.map(e => ({ from: endpoint(e.from), to: endpoint(e.to) }));
   graph.output = endpoint(output);
+  for (const group of graph.highlights) {
+    if (group.members.includes(id)) group.members = [...new Set(group.members.flatMap(member =>
+      member === id ? [...names.values()] : [member]))];
+  }
 }
 
 export function build(graph, dir, frame = 0, draft = false) {
@@ -154,6 +158,23 @@ export function build(graph, dir, frame = 0, draft = false) {
       validateProperties(def.properties, n.props, n.id);
       ids.set(n.id, n);
     }
+  }
+  check(Array.isArray(graph.highlights), 'highlights must be an array');
+  const highlightIds = new Set();
+  for (const group of graph.highlights) {
+    check(group && typeof group === 'object' && !Array.isArray(group), 'Invalid highlight');
+    for (const key of ['id','name','members']) check(Object.hasOwn(group, key), 'highlight missing ' + key);
+    for (const key of Object.keys(group)) check(['id','name','description','members'].includes(key), 'highlight unexpected ' + key);
+    check(typeof group.id === 'string' && /^[A-Za-z][\w-]*$/.test(group.id) && !highlightIds.has(group.id),
+      'Invalid or duplicate highlight ID ' + group.id);
+    highlightIds.add(group.id);
+    check(typeof group.name === 'string' && group.name.trim() && group.name.length <= 120,
+      group.id + ' needs a name of 1 to 120 characters');
+    check(group.description === undefined || (typeof group.description === 'string' && group.description.length <= 1000),
+      group.id + ' description exceeds 1000 characters');
+    check(Array.isArray(group.members) && group.members.length > 0, group.id + ' needs members');
+    check(new Set(group.members).size === group.members.length && group.members.every(id => ids.has(id)),
+      group.id + ' has duplicate or missing members');
   }
   const publicNodes = new Map(graph.nodes.map(n => [n.id,n]));
   for (const link of graph.links) {

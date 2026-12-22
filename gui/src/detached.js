@@ -42,7 +42,7 @@ function draw(op) {
     if (!state.graph) return;
     if (op !== 'settings') inspector(state, change);
     if (op === 'settings' || op === 'read') project(state, change);
-  } else if (id === 'network') graphView(state, select);
+  } else if (id === 'network') graphView(state, select, change);
   else if (state.graph) {
     const { width, height } = state.graph.settings;
     $('resolution').textContent = width + ' × ' + height;

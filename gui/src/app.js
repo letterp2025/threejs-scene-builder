@@ -64,7 +64,7 @@ function redraw(op) {
   $('reload').disabled = false;
   $('movie').disabled = !g.output;
   catalog(state, change);
-  graphView(state, select);
+  graphView(state, select, change);
   if (op !== 'settings') inspector(state, change);
   if (op === 'settings' || op === 'read') project(state, change);
   timeline(state, select, change);
@@ -74,7 +74,7 @@ function select(id) {
   if (state.selected !== id) {
     state.selected = id;
     catalog(state, change);
-    graphView(state, select);
+    graphView(state, select, change);
     inspector(state, change);
     timeline(state, select, change);
   }
@@ -82,8 +82,10 @@ function select(id) {
   editor.select(id);
 }
 
-function refresh(op = 'read', tab) {
+async function refresh(op = 'read', tab) {
   redraw(op);
+  state.suggestions = (await cli('suggest', state.file)).suggestions;
+  catalog(state, change);
   return editor.refresh(op, tab);
 }
 

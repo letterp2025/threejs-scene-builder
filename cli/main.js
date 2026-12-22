@@ -15,7 +15,13 @@ const commands = {
   connect: 'FILE FROM.port TO.port [replace]', disconnect: 'FILE TO.port', output: 'FILE ID.layer',
   validate: 'FILE', build: 'FILE [FRAME]', preview: 'FILE [FRAME] [OUTPUT.png]',
   render: 'FILE FIRST LAST DIRECTORY', snapshot: 'FILE [FRAME]', playback: 'FILE',
-  export: 'FILE FIRST LAST OUTPUT.mp4', 'media-capabilities': ''
+  export: 'FILE FIRST LAST OUTPUT.mp4', 'media-capabilities': '',
+  'highlight-list': 'FILE', 'highlight-add': 'FILE ID NAME MEMBER...',
+  'highlight-create': 'FILE ID NAME DESCRIPTION MEMBER...',
+  'highlight-set': 'FILE ID key=value ...', 'highlight-update': 'FILE ID NAME DESCRIPTION MEMBER...',
+  'highlight-member': 'FILE ID add|remove MEMBER...',
+  'highlight-members': 'FILE ID MEMBER...', 'highlight-remove': 'FILE ID',
+  patterns: '', suggest: 'FILE'
 };
 
 function assign(props, schema, pairs, id = 'settings') {
@@ -99,6 +105,54 @@ function edit(graph, cmd, args) {
       graph.timeline = graph.timeline.filter(n => n.id !== id && n.target !== id);
       graph.links = graph.links.filter(e => ![e.from,e.to].some(p => p.startsWith(id + '.')));
       if (graph.output?.startsWith(id + '.')) graph.output = null;
+      const remaining = new Set([...graph.nodes, ...graph.timeline].map(item => item.id));
+      for (const group of graph.highlights) group.members = group.members.filter(member => remaining.has(member));
+      graph.highlights = graph.highlights.filter(group => group.members.length);
+      break;
+    case 'highlight-add':
+      graph.highlights.push({ id, name: ref, members: args.slice(2) });
+      break;
+    case 'highlight-create':
+      graph.highlights.push({ id, name: ref, description: target, members: args.slice(3) });
+      break;
+    case 'highlight-set': {
+      const group = graph.highlights.find(group => group.id === id);
+      check(group, 'Unknown highlight ' + id);
+      for (const pair of args.slice(1)) {
+        const index = pair.indexOf('=');
+        const key = pair.slice(0, index);
+        check(index > 0 && ['name','description'].includes(key), 'Expected name= or description=');
+        group[key] = pair.slice(index + 1);
+      }
+      break;
+    }
+    case 'highlight-update': {
+      const group = graph.highlights.find(group => group.id === id);
+      check(group, 'Unknown highlight ' + id);
+      group.name = ref;
+      group.description = target;
+      group.members = args.slice(3);
+      break;
+    }
+    case 'highlight-member': {
+      const group = graph.highlights.find(group => group.id === id);
+      check(group, 'Unknown highlight ' + id);
+      check(['add','remove'].includes(ref), 'Expected add or remove');
+      const members = args.slice(2);
+      check(members.length > 0, 'Expected at least one member');
+      group.members = ref === 'add' ? [...group.members, ...members] :
+        group.members.filter(member => !members.includes(member));
+      break;
+    }
+    case 'highlight-members': {
+      const group = graph.highlights.find(group => group.id === id);
+      check(group, 'Unknown highlight ' + id);
+      group.members = args.slice(1);
+      break;
+    }
+    case 'highlight-remove':
+      check(graph.highlights.some(group => group.id === id), 'Unknown highlight ' + id);
+      graph.highlights = graph.highlights.filter(group => group.id !== id);
       break;
     case 'connect':
       check(!target || target === 'replace', 'Expected replace to change an existing connection');
@@ -140,6 +194,10 @@ async function run(cmd, ...params) {
   if (cmd === 'inspect') return { entry: definition(path) };
   if (cmd === 'list' || cmd === 'search') return { runtime, entries: search(path) };
   if (cmd === 'inspect-media') return { inspection: inspectMedia(resolve(path)) };
+  if (cmd === 'patterns') {
+    const { patterns } = await import('./patterns.js');
+    return { patterns: patterns() };
+  }
   if (cmd === 'media-capabilities') {
     const { adapters } = await import('./media/runtime.js');
     const tools = adapters();
@@ -159,6 +217,15 @@ async function run(cmd, ...params) {
   if (cmd === 'read') {
     build(graph, dir, 0, true);
     return result;
+  }
+  if (cmd === 'highlight-list') {
+    build(graph, dir, 0, true);
+    return { file, highlights: graph.highlights };
+  }
+  if (cmd === 'suggest') {
+    build(graph, dir, 0, true);
+    const { suggest } = await import('./patterns.js');
+    return { file, suggestions: suggest(graph) };
   }
   if (cmd === 'validate' || cmd === 'build') {
     const plan = build(graph, dir, Number(args[0] ?? 0));

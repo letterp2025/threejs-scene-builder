@@ -1,7 +1,7 @@
 # Task Order: Named Graph Highlights and Pattern Guidance
 
 - **Task ID:** THREEJS-GUI-006
-- **Status:** Proposed; planning only
+- **Status:** Implemented with an initial two-pattern catalog
 - **Last updated:** 2026-12-22
 
 ## Objective
@@ -17,7 +17,7 @@ These are related but separate data:
 
 A project highlight is not automatically added to the shared catalog. The catalog stores reusable structure, not a copy of a production project. Neither feature changes rendered pixels or scene evaluation.
 
-## Current behavior
+## Starting behavior
 
 - The graph JSON stores `nodes`, `links`, `timeline`, and `output`. It has no named groups or annotations.
 - The CLI's graph validation accepts only fields returned by `create()`. Adding an unknown top-level field currently makes a graph invalid.
@@ -123,13 +123,19 @@ Keep the shared pattern catalog as structural metadata, separate from executable
 - Recommendation matching does not depend on node instance IDs, display names, or editor layout and makes no network requests.
 - Documentation explains the JSON shape, CLI authoring, editor interaction, legacy graph behavior, recommendation source, and limits.
 
-## Open decisions
+## Implementation decisions
 
-- Should the group record use `members` as proposed, or separate `nodeIds` and `animationIds`? `members` keeps one ordered list but accepts either graph-entry kind.
-- Should highlights be ordered by authored order, alphabetically, or allow user reordering? Preserve authored order for the first version unless the UI demonstrates a need for ordering controls.
-- Should a match recommend an existing `ELM`, a missing node/connection, or both? Keep the suggestion specific to the evidence and avoid a generic score with no actionable explanation.
-- Which small set of library definitions and approved sample constructions should seed the first catalog records? The catalog location and ownership are set above; the initial entries remain to be selected during implementation.
-- Should the authoring UI use a searchable checklist or a selection workflow on the canvas? Choose the smallest accessible workflow that supports graphs with many entries.
+- Groups use one `members` list for node, element, and animation instance IDs, in authored order.
+- The first catalog records describe grain patches and transform motion. Partial matches suggest one missing node, typed link, or animation. Complete matches explain the recognized structure and name a reusable element when one exists.
+- The editor uses a name, description, and member checklist form. The picker, toggle, checklist, and graph cards remain keyboard reachable.
+- Shared patterns are curated repository JSON records. A project's highlights do not automatically enter this catalog.
+
+## Implementation result
+
+- New graphs serialize `highlights: []`; older graphs gain an empty array in memory. Graph validation checks IDs, names, descriptions, and member references.
+- CLI highlight commands edit through the existing validation and atomic save path. Removing an entry cleans up its groups, and unpacking an element remaps its membership to child nodes.
+- The Scene graph toolbar provides a named picker, authoring controls, a Show highlights toggle, and a yellow saved-data marker. Emphasis includes member cards and links between members.
+- `library/patterns/` stores pinned structural examples. `suggest FILE` returns evidence and a single next action; the Library displays and can apply that action.
 
 ## Related documents
 

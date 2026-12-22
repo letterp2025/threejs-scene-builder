@@ -26,6 +26,18 @@ export function catalog(state, change) {
   list.replaceChildren();
   const query = $('search').value.trim().toLowerCase();
   const selected = state.graph?.nodes.find(n => n.id === state.selected);
+  if (state.suggestions?.length && !query) {
+    list.append(el('h3', 'Known patterns'));
+    for (const suggestion of state.suggestions) {
+      const evidence = suggestion.evidence.map(item => `${item.id} (${item.ref})`).join(', ');
+      const text = `${suggestion.name}: ${suggestion.next}`;
+      const item = suggestion.action ? button(text, () => change(suggestion.action,
+        ['add','animate'].includes(suggestion.action[0]) ? suggestion.action[1] : state.selected), 'entry pattern') :
+        el('div', text, 'entry pattern');
+      item.append(el('small', `Matched ${evidence}. ${suggestion.description}`));
+      list.append(item);
+    }
+  }
   for (const kind of ['element','node','animation']) {
     const entries = state.entries.filter(e => e.kind === kind && matches(e, query));
     if (!entries.length) continue;
