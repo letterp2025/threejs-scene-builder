@@ -38,6 +38,8 @@ main { position:relative; min-height:0; overflow:hidden }
 section { min-width:0; min-height:0; display:grid; grid-template-rows:36px minmax(0,1fr); background:#14171b }
 #viewer { grid-template-rows:36px minmax(0,1fr) auto }
 #network { grid-template-rows:36px auto minmax(0,1fr) }
+/* Keep the canvas in the flexible row even when the highlight guide is hidden. */
+#graph { grid-row:3 }
 aside { display:grid; grid-template-rows:36px minmax(0,1fr); min-width:0; background:var(--panel) }
 nav { display:flex; border-bottom:1px solid var(--line) }
 nav button { flex:1; border-radius:0; color:var(--muted); border-bottom:2px solid transparent }

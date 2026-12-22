@@ -164,6 +164,39 @@ test('named graph highlights explain one focused teaching step', async t => {
   assert.deepEqual(errors, []);
 });
 
+test('graph canvas pans at different zooms with the guide hidden and cards stay fixed', async t => {
+  const { page, file, click, command, errors } = await editor(t);
+  const original = readFileSync('sample-project/orange-grain/scene.graph.json');
+  writeFileSync(file, original);
+  await command('open');
+  const graph = page.locator('#graph');
+  const card = page.locator('[data-node-id="orange"]');
+  const scroll = () => graph.evaluate(el => [el.scrollLeft, el.scrollTop]);
+  const drag = async (x, y) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 24, y - 20, { steps: 4 });
+    await page.mouse.up();
+  };
+  assert.equal(await page.isVisible('#highlightGuide'), false);
+  const box = await graph.boundingBox();
+  assert.ok(box.height > 0, 'the canvas must still have room when the guide is hidden');
+  await click('#graphZoomIn');
+  for (let i = 0; i < 2; i++) {
+    await click('#graphZoomIn');
+    await graph.evaluate(el => el.scrollTo(0, 0));
+    // Begin in the empty left margin, then drag beyond the viewport.
+    await drag(box.x + 6, box.y + 80);
+    assert.deepEqual(await scroll(), [24, 20]);
+    const before = await card.boundingBox();
+    await drag(before.x + before.width / 2, before.y + before.height / 2);
+    assert.deepEqual(await scroll(), [24, 20]);
+    assert.deepEqual(await card.boundingBox(), before);
+  }
+  assert.deepEqual(readFileSync(file), original);
+  assert.deepEqual(errors, []);
+});
+
 test('move and resize panels, preserve drafts, cancel a drag, restore and reset', async t => {
   const { page, file, click, command, errors } = await editor(t);
   writeFileSync(file, readFileSync('sample-project/orange-grain/scene.graph.json'));
