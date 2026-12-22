@@ -1,0 +1,139 @@
+# A Node-Based Media Builder with a CLI
+
+**Study date:** 2026-12-22
+
+**Status:** Exploratory. This records a product direction and questions for later design work.
+
+## Purpose
+
+This study records how Three.js fits into the current application and begins widening the product question. The project may grow from a procedural scene builder into a node-based video and animation editor with a command-line interface. Video, audio, still images, graphics, animation and 3D scenes could become parts of one authoring workflow.
+
+The goal of the study is to explore how those capabilities could fit the existing graph, timeline, renderer and project-file approach. It should help us expand the system in coherent pieces while keeping projects editable, reusable and automatable.
+
+## Working direction
+
+The application is best understood as a **node-based media creation and editing system with a CLI**. Three.js is an important visual rendering engine within a product that also includes the graph model, timeline, command-line workflows and future media operations.
+
+The node library can grow to cover many media operations. A useful editor will also need first-class ways to arrange those operations over time, organize tracks, handle source media, keep audio and video synchronized, and render or export results. The node graph and timeline can work together as two views of the same project.
+
+This expands the earlier procedural-visual focus recorded in [Three.js, Fusion, and Our Procedural Node System](THREEJS_AND_FUSION_PROCEDURAL_NODES.md). That study is a useful account of the narrower starting point. This document opens a broader product exploration.
+
+## How Three.js fits today
+
+Three.js is a JavaScript graphics library. It turns shapes, images and drawing instructions into pixels, usually with help from the graphics hardware.
+
+| Three.js concept | Meaning | Use in this project |
+|---|---|---|
+| Renderer | Produces pixels from drawing instructions | `THREE.WebGLRenderer` draws each requested frame |
+| Geometry | The points and surfaces that make a shape | Used by 3D objects and full-frame effect planes |
+| Material | Describes how a surface should appear | Standard materials shade objects; shader materials run custom effects |
+| Texture | An image that can be sampled or placed on a surface | Images, text canvases and intermediate layers |
+| Render target | An off-screen image created during rendering | Stores a node's layer so another node can use it |
+| Three.js `Scene` | A container of renderable objects, lights and related data | Created by the renderer while drawing an operation |
+
+Our **scene graph** is the project's JSON recipe. A Three.js **`Scene`** is a graphics object created during rendering. They are different things that share a name.
+
+The editor's node diagram is drawn with HTML and SVG in [`gui/src/graph.js`](../../gui/src/graph.js). It presents the project recipe. Three.js draws the scene preview.
+
+## How a frame travels through the current system
+
+1. A project graph stores settings, nodes, links, animation clips and the selected output as data.
+2. [`cli/graph.js`](../../cli/graph.js) validates the graph, follows connections, and resolves library entries into render operations.
+3. [`cli/browser/motion.js`](../../cli/browser/motion.js) samples the animation values for the requested frame.
+4. [`cli/browser/render.js`](../../cli/browser/render.js) maps operations to shared rendering implementations and creates their layers.
+5. Three.js renders the connected operations into textures and combines them into the final image.
+6. The editor shows the renderer's canvas. The CLI can capture a PNG or render a numbered frame sequence.
+
+The desktop editor reuses the browser renderer. [`gui/build.mjs`](../../gui/build.mjs) copies the shared modules from `cli/browser/` into the editor runtime when it builds. This keeps one implementation of each effect while letting the CLI and desktop editor use it.
+
+### A transition example
+
+Two image layers can connect to the `from` and `to` inputs on `NODE-transition`. Its output can feed a composite's background, with a title layer on top. `ANM-transition` samples a progress value for each frame. The shader in [`cli/browser/transition.js`](../../cli/browser/transition.js) samples the two image textures and computes the pixels for a dissolve, wipe, push, slide-over or dip-to-color effect.
+
+Text follows a similar layer path. The text implementation draws into a canvas, makes a texture from that canvas, then passes it through the shared rendering and compositing code.
+
+This is the core relationship. JSON describes what the scene needs. Shared code interprets that data and uses Three.js to render the visual result. Projects do not need custom JavaScript for each scene.
+
+## A wider media model
+
+The current renderer mostly treats node outputs as image layers. Expanding into video and audio raises a need for clear types and time rules. A future port vocabulary could include ideas like these.
+
+| Media or value | Examples of operations | Questions to resolve |
+|---|---|---|
+| Image layer | Still image, text, mask, composite, transition | How are color space, transparency, image dimensions and pixel formats described? |
+| Video source | Decode footage, select a source range, change speed | How are source timestamps mapped to project time and frames? |
+| Audio stream | Decode sound, trim, fade, gain, pan, mix | What sample rate and channel layout are used? How are audio edits kept sample-accurate? |
+| Animation or control signal | Keyframes, easing, procedural motion, audio-reactive values | How can a node drive a property over time without conflicting writers? |
+| 3D scene or object | Geometry, camera, materials, lights, rendered output | Where does a 3D scene become a 2D image layer for later compositing? |
+| Timeline clip or sequence | Ordered video and audio ranges, transitions, nested scenes | Which parts belong to a timeline and which parts belong in a processing graph? |
+
+These are research concepts rather than proposed type names. Typed inputs and outputs can help the editor catch incompatible connections and help the CLI give precise validation errors.
+
+## Nodes and timeline have different jobs
+
+Nodes describe operations and connections. The timeline describes when media appears and how long it runs. For example, a video clip may be trimmed to a source range, placed on a track, passed through color and transform nodes, and overlapped with another clip through a transition. An audio clip may share the same project interval while using its own source sample positions.
+
+This suggests a project model with connected parts:
+
+```text
+Project media and assets
+          ↓
+Timeline clips and tracks ── project time, trims, transitions, sync
+          ↓
+Processing graphs ────────── image, video, audio and 3D operations
+          ↓
+Renderer and export ───────── preview, stills, video and audio outputs
+```
+
+The exact data model remains open. Timeline clips could reference reusable node graphs, or graph nodes could carry more of the timeline structure. The next design work should compare those shapes using real editing examples. Either way, tracks, clip boundaries, source ranges and sync need clear representation in project data and CLI commands.
+
+## What broader video and audio support would involve
+
+### Video editing
+
+Video support would require project-owned media references, source in and out points, frame-rate conversion rules, clip ordering, speed changes, transitions and decoding. The renderer would need to request the correct source frame for each project frame and make seeking predictable. Proxies or caching may become important for smooth preview.
+
+The existing image, text, transform, composite and transition nodes provide a visual-effects foundation. A footage-editing workflow would connect those effects to source clips through the timeline and media-source model.
+
+### Audio editing
+
+Audio support would bring track arrangement, trimming, gain, fades, panning, mixing, waveforms, channel layouts and audio effects. It would also add sample-based timing alongside the project's video frames. The project needs explicit clock and synchronization rules so a seek or export gives stable results.
+
+Three.js can remain the visual renderer. Audio editing would need an audio processing path and editor controls suited to continuous sound. The graph could connect audio operations just as it connects image operations, while the shared project model defines how those operations are timed and rendered.
+
+### Animation
+
+Animation already has a timeline and reusable animation entries. As the app grows, animation may apply to node properties, clips, transitions, audio parameters or values derived from another node. A shared time model and a clear rule for property ownership will be important before the animation system becomes more general.
+
+## CLI as a core part of the product
+
+The CLI can make the system useful for repeatable production and automation. It should eventually be able to create, inspect, validate, modify and render the same project model the editor uses. A graph or timeline edit made in the CLI should appear in the app, and an app save should remain understandable to CLI workflows.
+
+As the project expands, the CLI could support batch rendering, repeatable media preparation, preset application, validation, frame or audio-range rendering, and scripted project assembly. These are possible capabilities for later study. Their common foundation is a versioned project format, a shared validation model and reusable rendering code.
+
+## Design questions to study next
+
+1. What does “video editing” need to mean for the first useful end-to-end workflow? Does it start with basic source clips, trims, tracks, transitions and overlays?
+2. What is the common project clock, and how does it map to video frames and audio samples at different rates?
+3. Which values are layer images, streams, timeline clips, animation signals or ordinary properties? How do ports express those types?
+4. How should projects reference, package and validate local media, fonts and other assets?
+5. Which audio engine and video decoding path can serve both the desktop editor and CLI reliably?
+6. How should the UI divide work among the node graph, timeline, preview, media browser and inspector?
+7. What caching and proxy strategy can make a graph with footage, effects and audio responsive?
+8. Which export formats, codecs and quality controls are in scope for an initial broader editing workflow?
+
+Specific engine or codec choices should follow a focused feasibility study. This document does not make those choices.
+
+## Suggested way to make the vision concrete
+
+Describe a small, complete editing scenario before choosing a broad catalog of new nodes. One candidate is a short piece containing two trimmed video shots, a title built from current text nodes, a timed transition, a music bed, and audio fades. The same project would be edited in the app and CLI, saved, reopened, sought to exact points, and exported with audio and video aligned.
+
+That example would expose the foundational needs: media references, timelines and tracks, typed graph connections, frame and sample time, preview seeking, caching, rendering, and export. Once those rules are clear, each new node family can build on them.
+
+The objective is to discover how far the current node graph, shared runtime and CLI can grow into a flexible creative editor, and which specialized media workflows fit the product well.
+
+## Relationship to other studies
+
+- [Three.js, Fusion, and Our Procedural Node System](THREEJS_AND_FUSION_PROCEDURAL_NODES.md) explains the original visual-rendering scope.
+- [Fusion Node Catalog and Focus](FUSION_NODE_CATALOG_AND_FOCUS.md) inventories a reference compositing system and groups capabilities for study.
+- [Node capabilities](../NODE_CAPABILITIES.md) records implemented node behavior and links it to shared code.
