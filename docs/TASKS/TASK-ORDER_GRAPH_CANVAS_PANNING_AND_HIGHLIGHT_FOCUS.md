@@ -1,7 +1,7 @@
 # Task Order: Graph Canvas Panning and Highlight Focus
 
 - **Task ID:** THREEJS-GUI-007
-- **Status:** Planned
+- **Status:** Implemented
 - **Last updated:** 2026-12-22
 
 ## Objective
@@ -85,3 +85,11 @@ If a highlight has one member, frame that entry clearly. If it has multiple memb
 - [Named graph highlights and pattern guidance](TASK-ORDER_HIGHLIGHT.md)
 - [Scene graph node visuals](TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md)
 - [Desktop editor guide](../../gui/README.md)
+
+## Implementation result
+
+- The graph canvas pans when the user drags empty space. Pointer movement scrolls the graph viewport, while cards and graph connections keep their existing selection behavior.
+- Selecting a highlight hides unrelated cards and connections and fits the selected members in the graph viewport. Selecting another highlight repeats this focus behavior.
+- **Show full graph** reveals the complete graph and fits it while keeping the current lesson active. **Focus highlight** returns to the selected members. **None** restores the regular graph view.
+- Pan position, zoom, and the current focus mode remain editor state and are not written into `scene.graph.json`.
+- The desktop guide documents panning and highlight focus.

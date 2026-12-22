@@ -110,6 +110,9 @@ test('a rejected suggestion request still opens the initial graph and preview', 
 test('named graph highlights explain one focused teaching step', async t => {
   const { page, file, click, idle, command, errors } = await editor(t);
   await command('create');
+  cli('add', file, 'other', 'NODE-background');
+  cli('add', file, 'third', 'NODE-background');
+  await command('reload');
   await click('.entry.element[title^="ELM-noise-grain "]');
   await idle();
   await click('#highlightNew');
@@ -129,9 +132,25 @@ test('named graph highlights explain one focused teaching step', async t => {
   assert.equal(await page.locator('#highlightStep').textContent(), 'Step 1 of 1');
   assert.equal(await page.locator('#highlightGuideDescription').textContent(), 'This element supplies the grain layer.');
   assert.equal(await page.locator('.graph-card.is-highlighted').count(), 1);
+  assert.equal(await page.locator('.graph-card:visible').count(), 1);
+  assert.ok(Number.parseInt(await page.textContent('#graphZoomValue'), 10) > 100);
+  assert.equal(await page.getAttribute('#highlightView', 'aria-label'), 'Show full graph');
+  await click('#highlightView');
+  assert.equal(await page.locator('.graph-card:visible').count(), 3);
+  assert.equal(await page.textContent('#highlightGuideDescription'), 'This element supplies the grain layer.');
+  assert.equal(await page.getAttribute('#highlightView', 'aria-label'), 'Focus highlight');
+  await click('#highlightView');
+  assert.equal(await page.locator('.graph-card:visible').count(), 1);
+  await click('#highlightEdit');
+  await page.locator('#highlightMembers input[value="other"]').check();
+  await click('#highlightForm button[type=submit]');
+  await idle();
+  assert.equal(await page.locator('.graph-card:visible').count(), 2);
+  assert.equal(await page.locator('.graph-card.is-highlighted:visible').count(), 2);
   await click('#highlightRemove');
   await idle();
   assert.equal(cli('read', file).graph.highlights.length, 0);
+  assert.equal(await page.locator('.graph-card:visible').count(), 3);
   assert.equal(await page.locator('#highlightPicker.has-highlights').count(), 0);
   cli('add', file, 'grain', 'NODE-texture-grain');
   await command('reload');

@@ -24,6 +24,7 @@ let canvasOffsetY = 0;
 let layoutKey = '';
 let selectedEdgeKey = null;
 let activeHighlight = null;
+let showingFullGraph = false;
 let highlightFile = null;
 let graphChange;
 let editingHighlightId = null;
@@ -119,6 +120,29 @@ function updateSurface() {
 
 function fitGraph() {
   if (!viewport || !worldWidth || !worldHeight || !viewport.clientWidth || !viewport.clientHeight) return;
+  const active = !showingFullGraph && graphState?.graph?.highlights?.find(group => group.id === activeHighlight);
+  if (active) {
+    const layout = makeLayout(graphState);
+    const positions = active.members.map(id => layout.positions.get(id)).filter(Boolean);
+    if (positions.length) {
+      const left = Math.min(...positions.map(position => position.x));
+      const top = Math.min(...positions.map(position => position.y));
+      const right = Math.max(...positions.map(position => position.x + CARD_WIDTH));
+      const bottom = Math.max(...positions.map(position => position.y + CARD_HEIGHT));
+      const width = right - left + PADDING * 2;
+      const height = bottom - top + PADDING * 2;
+      const availableWidth = Math.max(1, viewport.clientWidth - 2);
+      const availableHeight = Math.max(1, viewport.clientHeight - 2);
+      zoom = clamp(Math.min(availableWidth / width, availableHeight / height, 1.25), MIN_ZOOM, MAX_ZOOM);
+      fitOnResize = true;
+      updateSurface();
+      const centerX = (left + right) / 2;
+      const centerY = (top + bottom) / 2;
+      viewport.scrollLeft = Math.max(0, canvasOffsetX + centerX * zoom - viewport.clientWidth / 2);
+      viewport.scrollTop = Math.max(0, canvasOffsetY + centerY * zoom - viewport.clientHeight / 2);
+      return;
+    }
+  }
   const availableWidth = Math.max(1, viewport.clientWidth - 2);
   const availableHeight = Math.max(1, viewport.clientHeight - 2);
   zoom = clamp(Math.min(availableWidth / worldWidth, availableHeight / worldHeight, 1.25), MIN_ZOOM, MAX_ZOOM);
@@ -240,13 +264,14 @@ function addPortMarker(point, type) {
   nodeLayer.append(marker);
 }
 
-function addEdges(state, positions) {
+function addEdges(state, positions, visibleIds) {
   const links = graphLinks(state.graph);
   const outgoing = new Map();
   const incoming = new Map();
   for (const edge of links) {
     const sourceId = edge.from.split('.')[0];
     const destinationId = edge.to.split('.')[0];
+    if (visibleIds && (!visibleIds.has(sourceId) || !visibleIds.has(destinationId))) continue;
     if (!positions.has(sourceId) || !positions.has(destinationId)) continue;
     if (!outgoing.has(sourceId)) outgoing.set(sourceId, []);
     if (!incoming.has(destinationId)) incoming.set(destinationId, []);
@@ -327,6 +352,7 @@ function renderGraph(state, select) {
   if (highlightFile !== state.file) {
     highlightFile = state.file;
     activeHighlight = null;
+    showingFullGraph = false;
   }
   const highlights = state.graph.highlights ?? [];
   if (!highlights.some(group => group.id === activeHighlight)) activeHighlight = null;
@@ -336,6 +362,11 @@ function renderGraph(state, select) {
   picker.classList.toggle('has-highlights', highlights.length > 0);
   $('highlightEdit').disabled = !activeHighlight;
   $('highlightRemove').disabled = !activeHighlight;
+  const viewButton = $('highlightView');
+  viewButton.hidden = !activeHighlight;
+  viewButton.textContent = showingFullGraph ? 'Focus highlight' : 'Show full graph';
+  viewButton.setAttribute('aria-label', viewButton.textContent);
+  viewButton.title = showingFullGraph ? 'Show only this highlight' : 'Show the complete graph structure';
   $('highlightNew').disabled = !state.graph.nodes.length && !state.graph.timeline.length;
   const activeIndex = highlights.findIndex(group => group.id === activeHighlight);
   const active = activeIndex >= 0 ? highlights[activeIndex] : null;
@@ -349,6 +380,7 @@ function renderGraph(state, select) {
     $('highlightNext').disabled = activeIndex === highlights.length - 1;
   }
   const members = new Set(active?.members ?? []);
+  const focusedMembers = active && !showingFullGraph ? members : null;
   const layout = makeLayout(state);
   worldWidth = layout.width;
   worldHeight = layout.height;
@@ -378,13 +410,14 @@ function renderGraph(state, select) {
     const position = layout.positions.get(item.id);
     if (!position) continue;
     const card = addCard(state, item, position, state.selected, select);
+    if (focusedMembers && !members.has(item.id)) card.hidden = true;
     if (active) {
       card.classList.add(members.has(item.id) ? 'is-highlighted' : 'is-dimmed');
       if (members.has(item.id)) card.setAttribute('aria-label', `${card.getAttribute('aria-label')} Member of ${active.name}.`);
     }
     nodeLayer.append(card);
   }
-  addEdges(state, layout.positions);
+  addEdges(state, layout.positions, focusedMembers);
   if (active) for (const edge of edgeLayer.querySelectorAll('.graph-edge')) {
     const [, source, destination] = edge.dataset.edgeKey.split('|');
     const sourceId = source.split('.')[0];
@@ -397,11 +430,15 @@ function renderGraph(state, select) {
   }
 
   const key = JSON.stringify({ file: state.file, nodes: state.graph.nodes.map(({ id, ref }) => [id, ref]), links: state.graph.links, timeline: state.graph.timeline.map(({ id, ref, target }) => [id, ref, target]) });
-  const shouldFit = key !== layoutKey;
+  const viewKey = `${activeHighlight ?? ''}:${active?.members.join(',') ?? ''}|${showingFullGraph}`;
+  const shouldFit = key !== layoutKey || viewKey !== lastViewKey;
   layoutKey = key;
+  lastViewKey = viewKey;
   updateSurface();
   if (shouldFit) fitGraph();
 }
+
+let lastViewKey = '';
 
 function openHighlightEditor(group) {
   editingHighlightId = group?.id ?? null;
@@ -433,6 +470,12 @@ export function initGraph(onFocus) {
   $('graphFocus').addEventListener('click', () => onFocus?.());
   $('highlightPicker').addEventListener('change', event => {
     activeHighlight = event.target.value || null;
+    showingFullGraph = false;
+    renderGraph(graphState, selectNode);
+  });
+  $('highlightView').addEventListener('click', () => {
+    if (!activeHighlight) return;
+    showingFullGraph = !showingFullGraph;
     renderGraph(graphState, selectNode);
   });
   const navigateHighlight = direction => {
@@ -441,6 +484,7 @@ export function initGraph(onFocus) {
     const next = highlights[index + direction];
     if (!next) return;
     activeHighlight = next.id;
+    showingFullGraph = false;
     renderGraph(graphState, selectNode);
   };
   $('highlightPrevious').addEventListener('click', () => navigateHighlight(-1));
@@ -481,6 +525,34 @@ export function initGraph(onFocus) {
     event.preventDefault();
     setZoom(zoom * Math.exp(-event.deltaY * 0.0015), event.clientX, event.clientY);
   }, { passive: false });
+  let pan = null;
+  viewport.addEventListener('pointerdown', event => {
+    if (!graphState?.graph || event.button !== 0 || event.target.closest?.('button, input, select, textarea, .graph-card, .graph-edge')) return;
+    pan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+      left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
+    viewport.setPointerCapture(event.pointerId);
+    viewport.classList.add('is-panning');
+  });
+  viewport.addEventListener('pointermove', event => {
+    if (!pan || event.pointerId !== pan.pointerId) return;
+    const dx = event.clientX - pan.x;
+    const dy = event.clientY - pan.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) pan.moved = true;
+    if (pan.moved) {
+      fitOnResize = false;
+      event.preventDefault();
+      viewport.scrollLeft = pan.left - dx;
+      viewport.scrollTop = pan.top - dy;
+    }
+  });
+  const finishPan = event => {
+    if (!pan || event.pointerId !== pan.pointerId) return;
+    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+    pan = null;
+    viewport.classList.remove('is-panning');
+  };
+  viewport.addEventListener('pointerup', finishPan);
+  viewport.addEventListener('pointercancel', finishPan);
   viewport.addEventListener('keydown', (event) => {
     if (event.target !== viewport) return;
     if (event.key === '+' || event.key === '=') {

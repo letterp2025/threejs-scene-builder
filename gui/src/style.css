@@ -77,7 +77,9 @@ label:has(.dip-presets) { flex-wrap:wrap }
 #previewStage.is-zoomed { cursor:grab }
 #previewStage.is-panning { cursor:grabbing }
 #welcome,#graphEmpty { position:absolute; inset:0; display:grid; place-items:center; margin:0; pointer-events:none }
-#graph { position:relative; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:radial-gradient(#323842 1px,transparent 1px) 0 0/15px 15px; scrollbar-color:#626c78 #191c21; outline:none }
+#graph { position:relative; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:radial-gradient(#323842 1px,transparent 1px) 0 0/15px 15px; scrollbar-color:#626c78 #191c21; outline:none; cursor:grab; touch-action:none }
+#graph.is-panning { cursor:grabbing; user-select:none }
+#graph.is-panning * { user-select:none }
 #graph:focus-visible { box-shadow:inset 0 0 0 2px var(--blue) }
 #graphSizer { position:relative; overflow:clip; min-width:100%; min-height:100% }
 #graphCanvas { position:absolute; transform-origin:0 0; isolation:isolate }
