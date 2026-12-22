@@ -1,7 +1,7 @@
 # Add a first video editing workflow to the node runtime
 
 - **ID** THREEJS-VIDEO-001
-- **Status** Planned
+- **Status** In progress — local backend spike recorded; Tauri WebView and packaging checks remain open.
 - **Created** 2026-12-22
 - **Priority** First video workflow. Establish a reusable media and time model before adding broad video or audio catalogs.
 
@@ -80,6 +80,16 @@ For the first slice, support node-owned timing at unit playback speed and a smal
 Create a small test graph and synthetic video fixture. Compare candidate source and export approaches for the CLI and desktop WebView. Evaluate FFmpeg as the initial candidate, GStreamer, browser media elements with `VideoTexture`, WebCodecs with separate container handling, and suitable native shared media APIs. Compare decode and encode independently; one implementation need not own the whole pipeline. Measure exact seeking, reverse/random access, end-to-end export throughput, codec/container coverage, pixel-transfer cost, hardware acceleration availability, packaging/operational fit, resource cleanup and frame parity.
 
 Choose the first adapters and supported input/output set based on those checks. FFmpeg may be the first production adapter if it gives the best practical CLI/export baseline; keep the interfaces implementation-neutral so a faster or better-supported adapter can replace or complement it. Define source-frame semantics, node-owned timing properties, common frame/time values and port types before implementing a large node catalog. Keep schema-1 graphs valid. Record node behavior behind definition-level implementation keys, and record media adapter selection only in runtime/export configuration and diagnostics.
+
+#### Local spike results (2026-12-22, Windows host)
+
+- The existing CLI renders a WebGL canvas to PNG data URLs and writes a numbered PNG sequence. Tauri preview also renders through WebGL and currently exports a still PNG. Neither path has video decoding or encoding integration. FFmpeg/ffprobe are available on this host; GStreamer is not installed.
+- A synthetic 640×360, 30 fps, 300-frame graph was rendered and exported two ways. Rendering PNG files then invoking FFmpeg took 9.692 seconds total (4.620 seconds render, 5.072 seconds encode). Streaming the same PNG frames from Chromium to FFmpeg with `image2pipe` took 6.746 seconds including browser setup. Both produced byte-identical, playable H.264 MP4 files with 300 frames and 10 seconds duration. The streaming path avoids the temporary PNG sequence but still transfers PNG data through the browser bridge; raw RGBA transfer remains unmeasured.
+- A separate indexed CFR H.264 fixture was sought in the order frames 15, 27, 3 and 15. Chromium 159, after the seek completed, and FFmpeg both returned the expected indexed frames. This confirms a small, fully available MP4 fixture can support out-of-order frame requests; it does not settle variable-frame-rate behavior or large-file range delivery.
+- FFmpeg's H.264 encoder smoke test on a synthetic 1920×1080, 150-frame source completed at about 92 fps with `libx264`, 283 fps with `h264_mf`, and 68 fps with `h264_nvenc`. `h264_amf` was unavailable because its runtime DLL was missing. These are local availability/throughput observations, not quality-matched or representative application benchmarks.
+- Chrome 159 reported H.264 WebCodecs support and encoded 30 synthetic 640×360 frames into 30 chunks in about 361 ms. Those chunks still need a separate muxer to become a playable file. This makes WebCodecs a viable alternate adapter to revisit, but not the first integrated export path.
+- **Provisional first backend:** use FFmpeg as the first shared media adapter for inspection, decoding, and encode/mux. Keep decoding, encoding, and muxing behind separate contracts, and stream rendered frames into FFmpeg rather than storing a PNG sequence for export. The local result supports FFmpeg as a practical baseline; it does not show that FFmpeg or any one encoder is universally fastest.
+- Before closing this phase, verify the same media behavior in the Tauri WebView, decide how the FFmpeg executable is discovered or packaged, and record a representative Three.js frame-transfer measurement. GStreamer remains an unbenchmarked alternative on this host.
 
 ### 2. Add project and library support
 
