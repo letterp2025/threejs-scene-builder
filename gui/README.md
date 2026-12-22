@@ -7,7 +7,7 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 - **File** opens the scene menu. Choose **New scene** for a blank graph, **New grain scene** for a grain layer, or **Open scene** for an existing graph. Use a fresh filename when creating a scene.
 - **Preview** shows the image with playback and clip lanes directly underneath.
 - **Scene graph** shows nodes, elements and animations. Solid arrows carry data. A dashed arrow points from an animation to its target.
-- **Highlights** in the Scene graph toolbar lists saved named groups. Select a name to emphasize its cards and internal links. **Show highlights** hides or restores that emphasis; its yellow underline indicates saved highlights even while the emphasis is hidden. **New**, **Edit**, and **Remove** manage groups. Choose member cards and clips in the editor form.
+- **Highlights** in the Scene graph toolbar lists saved teaching steps in order. Select a name, or use **Previous** and **Next**, to focus one part of the graph at a time. The dissection panel shows its explanation and focused entry IDs. Choosing **None** clears the focus. A yellow underline on the picker indicates that the graph has saved highlights. **New**, **Edit**, and **Remove** manage the steps; choose member cards and clips in the editor form.
 - The right sidebar holds **Inspector**, **Library** and **Project**. Use the arrow keys to switch tabs when a tab has focus.
 
 ### Arrange your workspace

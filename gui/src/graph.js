@@ -24,7 +24,6 @@ let canvasOffsetY = 0;
 let layoutKey = '';
 let selectedEdgeKey = null;
 let activeHighlight = null;
-let showHighlight = false;
 let highlightFile = null;
 let graphChange;
 let editingHighlightId = null;
@@ -328,20 +327,27 @@ function renderGraph(state, select) {
   if (highlightFile !== state.file) {
     highlightFile = state.file;
     activeHighlight = null;
-    showHighlight = false;
   }
   const highlights = state.graph.highlights ?? [];
   if (!highlights.some(group => group.id === activeHighlight)) activeHighlight = null;
   const picker = $('highlightPicker');
   picker.replaceChildren(new Option('None', ''), ...highlights.map(group => new Option(group.name, group.id)));
   picker.value = activeHighlight ?? '';
-  $('highlightShow').classList.toggle('has-highlights', highlights.length > 0);
-  $('highlightShow').setAttribute('aria-pressed', String(Boolean(activeHighlight && showHighlight)));
-  $('highlightShow').disabled = !activeHighlight;
+  picker.classList.toggle('has-highlights', highlights.length > 0);
   $('highlightEdit').disabled = !activeHighlight;
   $('highlightRemove').disabled = !activeHighlight;
   $('highlightNew').disabled = !state.graph.nodes.length && !state.graph.timeline.length;
-  const active = showHighlight ? highlights.find(group => group.id === activeHighlight) : null;
+  const activeIndex = highlights.findIndex(group => group.id === activeHighlight);
+  const active = activeIndex >= 0 ? highlights[activeIndex] : null;
+  $('highlightGuide').hidden = !active;
+  if (active) {
+    $('highlightStep').textContent = `Step ${activeIndex + 1} of ${highlights.length}`;
+    $('highlightGuideTitle').textContent = active.name;
+    $('highlightGuideDescription').textContent = active.description?.trim() || 'Add an explanation with Edit to describe what this part does.';
+    $('highlightGuideMembers').textContent = active.members.join(' · ');
+    $('highlightPrevious').disabled = activeIndex === 0;
+    $('highlightNext').disabled = activeIndex === highlights.length - 1;
+  }
   const members = new Set(active?.members ?? []);
   const layout = makeLayout(state);
   worldWidth = layout.width;
@@ -427,13 +433,18 @@ export function initGraph(onFocus) {
   $('graphFocus').addEventListener('click', () => onFocus?.());
   $('highlightPicker').addEventListener('change', event => {
     activeHighlight = event.target.value || null;
-    showHighlight = Boolean(activeHighlight);
     renderGraph(graphState, selectNode);
   });
-  $('highlightShow').addEventListener('click', () => {
-    showHighlight = !showHighlight;
+  const navigateHighlight = direction => {
+    const highlights = graphState?.graph?.highlights ?? [];
+    const index = highlights.findIndex(group => group.id === activeHighlight);
+    const next = highlights[index + direction];
+    if (!next) return;
+    activeHighlight = next.id;
     renderGraph(graphState, selectNode);
-  });
+  };
+  $('highlightPrevious').addEventListener('click', () => navigateHighlight(-1));
+  $('highlightNext').addEventListener('click', () => navigateHighlight(1));
   $('highlightNew').addEventListener('click', () => {
     openHighlightEditor(null);
   });
@@ -457,7 +468,6 @@ export function initGraph(onFocus) {
     if (!editingHighlightId) for (let index = 2;
       graphState.graph.highlights?.some(group => group.id === id); index++) id = `${prefix}-${index}`;
     activeHighlight = id;
-    showHighlight = true;
     $('highlightDialog').close();
     graphChange?.([editingHighlightId ? 'highlight-update' : 'highlight-create',
       id, name, description, ...members], graphState.selected);

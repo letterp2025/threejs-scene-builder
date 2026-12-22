@@ -60,12 +60,22 @@
           <button id="highlightNew" title="Create a named graph highlight" disabled>New</button>
           <button id="highlightEdit" title="Edit selected highlight" disabled>Edit</button>
           <button id="highlightRemove" title="Remove selected highlight" disabled>Remove</button>
-          <button id="highlightShow" aria-pressed="false" title="Toggle selected highlight" disabled>Show highlights</button>
           <button id="graphZoomOut" aria-label="Zoom out scene graph">−</button>
           <output id="graphZoomValue" aria-label="Scene graph zoom">100%</output>
           <button id="graphZoomIn" aria-label="Zoom in scene graph">+</button>
           <button id="graphFit">Fit</button>
           <button id="graphFocus" aria-label="Focus scene graph" aria-pressed="false" title="Expand scene graph">Focus</button>
+        </div>
+      </div>
+      <div id="highlightGuide" class="highlight-guide" role="region" aria-label="Graph dissection" aria-live="polite" hidden>
+        <div class="highlight-guide-copy">
+          <div class="highlight-guide-heading"><span id="highlightStep"></span><strong id="highlightGuideTitle"></strong></div>
+          <p id="highlightGuideDescription"></p>
+          <p class="highlight-guide-members"><span>Focus:</span> <span id="highlightGuideMembers"></span></p>
+        </div>
+        <div class="highlight-guide-actions">
+          <button id="highlightPrevious" type="button" aria-label="Previous graph dissection step">Previous</button>
+          <button id="highlightNext" type="button" aria-label="Next graph dissection step">Next</button>
         </div>
       </div>
       <div id="graph" role="region" aria-label="Scene graph canvas" tabindex="0">

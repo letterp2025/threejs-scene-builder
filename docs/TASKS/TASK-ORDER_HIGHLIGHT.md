@@ -1,7 +1,7 @@
 # Task Order: Named Graph Highlights and Pattern Guidance
 
 - **Task ID:** THREEJS-GUI-006
-- **Status:** Implemented with an initial two-pattern catalog
+- **Status:** Implemented with ordered graph dissection
 - **Last updated:** 2026-12-22
 
 ## Objective
@@ -53,10 +53,10 @@ Older graphs without `highlights` must continue to open as graphs with no highli
 ## User workflow
 
 1. Create a named highlight from a chosen set of graph entries, provide a readable name, and optionally add a short explanation. Authors can manage groups in the editor or through CLI commands.
-2. The Scene graph panel shows a persistent yellow line or marker on the **Show highlights** control when the graph has one or more saved highlight records. This indicates that the project's `highlights` array is populated, even when no group is active or the visual overlay is hidden.
-3. Open the **Highlights** control in the Scene graph panel and click a name to select the active group. Its visual emphasis is shown by default.
-4. Use **Show highlights** to toggle the active group's visual emphasis on or off. When off, the group remains selected and available; the graph returns to its ordinary card and link appearance. Toggling it on restores the emphasis.
-5. Click the active name again or choose **Clear highlight** to clear the active group. The yellow availability marker remains while the graph still has saved highlight records. Selecting a card still selects it for the existing Inspector workflow.
+2. The Scene graph panel shows a persistent yellow line on the **Highlights** picker when the graph has one or more saved highlight records. This indicates that the project's `highlights` array is populated even when no group is selected.
+3. Select a highlight name to emphasize its cards and internal links. The selected group's explanation appears beside the graph as a teaching step, with its focused entry IDs listed for reference.
+4. Use **Previous** and **Next** to move through the highlights in their saved array order. The picker can jump directly to any step; choosing **None** clears the active step and restores the ordinary graph view.
+5. Selecting a card still selects it for the existing Inspector workflow. Highlight steps only affect the graph's visual emphasis and explanation.
 6. While constructing a graph, review a local recommendation when its structure matches a known pattern or the beginning of one. The suggestion identifies the pattern, the matched entries, and a possible next step. The author chooses whether to apply it.
 
 ## Data ownership
@@ -77,8 +77,10 @@ Keep the shared pattern catalog as structural metadata, separate from executable
 - Validate unique highlight IDs, nonblank names, nonempty member lists, unique member IDs, and that every member refers to an existing graph node or timeline clip.
 - CLI authoring must support creating, editing, listing, and removing highlights and their members. Invalid edits must fail before replacing the graph file.
 - The editor must provide a discoverable Highlights control in or beside the Scene graph toolbar and a clear way to author and manage the records.
-- Provide a **Show highlights** button in the Scene graph panel. It toggles the active group's visual emphasis without deleting or deselecting the saved group. Selecting a group turns the emphasis on; turning it off preserves the active group so it can be restored.
-- Show a persistent yellow line or marker on the **Show highlights** control whenever `highlights.length > 0`. It indicates saved highlight data exists, independently of the toggle state or active group. Hide it when the array is empty.
+- Selecting a group immediately shows its visual emphasis. Choosing **None** clears the current step; do not add a separate show/hide toggle.
+- Show a persistent yellow line or marker on the **Highlights** picker whenever `highlights.length > 0`. Hide it when the array is empty.
+- Display the active group's name, description, position in the sequence, and member IDs in a graph-side teaching panel. Provide **Previous** and **Next** navigation through the saved array order, disabling navigation at either end.
+- Treat the group array order as the lesson order. Authors can create focused steps that explain one node, a small connected construction, or one transition at a time instead of emphasizing the entire graph as a single group.
 - When shown, a group emphasizes all member cards and the relevant internal data and animation links. Keep nonmembers visible at reduced emphasis so the surrounding graph remains understandable.
 - Highlighting is a view action. It must not change selection, connections, node values, animation timing, output, or rendered pixels. Normal selection and Inspector editing continue to work.
 - Support overlapping highlights. Only one group is active at a time; activating another replaces the current highlight, and a clear action restores the ordinary graph view.
@@ -113,9 +115,10 @@ Keep the shared pattern catalog as structural metadata, separate from executable
 - The CLI can create, inspect, revise, and remove a named highlight. Validation rejects duplicate IDs or members, blank names, empty member lists, and missing graph-entry references without damaging the file.
 - Removing or renaming a node or timeline entry leaves highlight membership valid according to the documented cleanup rule.
 - The editor can create and manage highlights over nodes, elements, and animation clips.
-- A persistent yellow line or marker on **Show highlights** is visible when the graph has one or more saved highlight records, including when none is active or emphasis is toggled off, and absent when the array is empty.
+- A persistent yellow line or marker on the **Highlights** picker is visible when the graph has saved highlight records and absent when the array is empty.
 - Clicking a highlight name activates that group and shows its emphasis. Unrelated graph entries recede while remaining visible.
-- Toggling **Show highlights** off restores the ordinary graph appearance but preserves the active group; toggling it back on restores the same emphasis. Clearing the group clears its selection without deleting saved records.
+- The selected group's description and member IDs are visible with its step number. Previous and Next navigate in saved array order, and are disabled at the first and last steps respectively.
+- Choosing **None** clears the active group and restores the ordinary graph appearance without deleting saved records.
 - Activating a highlight does not alter graph selection, Inspector values, graph data, preview pixels, or output. Selecting an entry after activating a highlight continues to work normally.
 - Keyboard users can reach, activate, and clear highlights and can identify highlighted membership without relying on color alone.
 - A curated complete pattern and partial pattern produce a local recommendation that names the evidence and proposed next step. Dismissing or ignoring it leaves the graph unchanged; accepting an action performs only the stated edit.
@@ -127,14 +130,14 @@ Keep the shared pattern catalog as structural metadata, separate from executable
 
 - Groups use one `members` list for node, element, and animation instance IDs, in authored order.
 - The first catalog records describe grain patches and transform motion. Partial matches suggest one missing node, typed link, or animation. Complete matches explain the recognized structure and name a reusable element when one exists.
-- The editor uses a name, description, and member checklist form. The picker, toggle, checklist, and graph cards remain keyboard reachable.
+- The editor uses a name, description, and member checklist form. The picker, step navigation, checklist, and graph cards remain keyboard reachable.
 - Shared patterns are curated repository JSON records. A project's highlights do not automatically enter this catalog.
 
 ## Implementation result
 
 - New graphs serialize `highlights: []`; older graphs gain an empty array in memory. Graph validation checks IDs, names, descriptions, and member references.
 - CLI highlight commands edit through the existing validation and atomic save path. Removing an entry cleans up its groups, and unpacking an element remaps its membership to child nodes.
-- The Scene graph toolbar provides a named picker, authoring controls, a Show highlights toggle, and a yellow saved-data marker. Emphasis includes member cards and links between members.
+- The Scene graph toolbar provides a named picker, authoring controls, and a yellow saved-data marker on the picker. A teaching strip displays the active step description and member IDs, with Previous/Next navigation. Emphasis includes member cards and links between members.
 - `library/patterns/` stores pinned structural examples. `suggest FILE` returns evidence and a single next action; the Library displays and can apply that action.
 
 ## Related documents

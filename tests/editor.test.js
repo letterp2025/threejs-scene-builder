@@ -76,7 +76,7 @@ async function editor(t) {
   };
 }
 
-test('named graph highlights persist and the overlay toggles independently', async t => {
+test('named graph highlights explain one focused teaching step', async t => {
   const { page, file, click, idle, command, errors } = await editor(t);
   await command('create');
   await click('.entry.element[title^="ELM-noise-grain "]');
@@ -93,17 +93,15 @@ test('named graph highlights persist and the overlay toggles independently', asy
   await click('#highlightForm button[type=submit]');
   await idle();
   assert.equal(cli('read', file).graph.highlights[0].description, 'This element supplies the grain layer.');
-  assert.equal(await page.locator('#highlightShow.has-highlights').count(), 1);
-  assert.equal(await page.locator('.graph-card.is-highlighted').count(), 1);
-  await click('#highlightShow');
-  assert.equal(await page.locator('.graph-card.is-highlighted').count(), 0);
-  assert.equal(await page.locator('#highlightShow.has-highlights').count(), 1);
-  await click('#highlightShow');
+  assert.equal(await page.locator('#highlightShow').count(), 0);
+  assert.equal(await page.locator('#highlightPicker.has-highlights').count(), 1);
+  assert.equal(await page.locator('#highlightStep').textContent(), 'Step 1 of 1');
+  assert.equal(await page.locator('#highlightGuideDescription').textContent(), 'This element supplies the grain layer.');
   assert.equal(await page.locator('.graph-card.is-highlighted').count(), 1);
   await click('#highlightRemove');
   await idle();
   assert.equal(cli('read', file).graph.highlights.length, 0);
-  assert.equal(await page.locator('#highlightShow.has-highlights').count(), 0);
+  assert.equal(await page.locator('#highlightPicker.has-highlights').count(), 0);
   cli('add', file, 'grain', 'NODE-texture-grain');
   await command('reload');
   await click('#libraryTab');

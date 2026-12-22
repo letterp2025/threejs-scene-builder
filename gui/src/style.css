@@ -37,6 +37,7 @@ button.primary:hover { background:#ffac81 }
 main { position:relative; min-height:0; overflow:hidden }
 section { min-width:0; min-height:0; display:grid; grid-template-rows:36px minmax(0,1fr); background:#14171b }
 #viewer { grid-template-rows:36px minmax(0,1fr) auto }
+#network { grid-template-rows:36px auto minmax(0,1fr) }
 aside { display:grid; grid-template-rows:36px minmax(0,1fr); min-width:0; background:var(--panel) }
 nav { display:flex; border-bottom:1px solid var(--line) }
 nav button { flex:1; border-radius:0; color:var(--muted); border-bottom:2px solid transparent }
@@ -89,9 +90,19 @@ label:has(.dip-presets) { flex-wrap:wrap }
 #graphEdges.has-selected-edge .graph-edge:not(.is-selected) { opacity:.14 }
 .graph-edge.is-dimmed { opacity:.12 }
 .graph-edge.is-highlighted { stroke:#ffdb27; stroke-width:3px; opacity:1 }
-#highlightShow.has-highlights { border-bottom:4px solid #ffdc00 }
 #highlightPicker { max-width:145px; min-width:72px; background:#20252c; color:var(--ink); border:1px solid #59636f; border-radius:3px }
+#highlightPicker.has-highlights { border-bottom:3px solid #ffdc00 }
 .highlight-label { font-size:11px; color:var(--muted) }
+.highlight-guide { display:flex; align-items:center; gap:14px; padding:7px 12px; border-bottom:1px solid #3d444d; background:#1a1e24 }
+.highlight-guide-copy { flex:1; min-width:0 }
+.highlight-guide-heading { display:flex; align-items:baseline; gap:9px }
+.highlight-guide-heading span { flex:none; color:#ffdc00; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase }
+.highlight-guide-heading strong { color:var(--ink); font-size:12px }
+#highlightGuideDescription { color:#d1d7df; margin:3px 0 2px; line-height:1.4 }
+.highlight-guide-members { overflow:hidden; margin:0; text-overflow:ellipsis; white-space:nowrap; font-size:10px }
+.highlight-guide-members span:first-child { color:#8793a1; text-transform:uppercase; letter-spacing:.05em }
+.highlight-guide-actions { display:flex; flex:none; gap:5px }
+.highlight-guide-actions button { padding:5px 8px; background:#252b33 }
 #highlightDialog { width:min(460px,calc(100vw - 32px)); max-height:80vh; border:1px solid #697482; border-radius:8px; background:#242a31; color:var(--ink); box-shadow:0 18px 60px #000a }
 #highlightDialog::backdrop { background:#0009 }
 #highlightForm { display:grid; gap:12px; margin:0 }
