@@ -3,11 +3,12 @@ import { realpathSync, statSync } from 'node:fs';
 import { check, defaults, definition, settings, validateProperties } from './catalog.js';
 import { evaluate } from './timeline.js';
 import { numericRate, videoSample } from './browser/time.js';
+import { validateCompositions } from './browser/compositions.js';
 import pkg from '../package.json' with { type: 'json' };
 
 export const runtime = { builder: pkg.version, three: pkg.dependencies.three };
 export function create() {
-  return { schema: 1, runtime, settings: defaults(settings), nodes: [], links: [], timeline: [], highlights: [], output: null };
+  return { schema: 1, runtime, settings: defaults(settings), nodes: [], links: [], timeline: [], highlights: [], compositions: [], output: null };
 }
 
 function fields(obj, names, label) {
@@ -19,7 +20,7 @@ function fields(obj, names, label) {
 // Only fill newly introduced controls. Missing original fields still fail validation.
 export function upgrade(graph) {
   if (!Array.isArray(graph?.nodes)) return graph;
-  let changed = !Object.hasOwn(graph, 'highlights');
+  let changed = !Object.hasOwn(graph, 'highlights') || !Object.hasOwn(graph, 'compositions');
   const nodes = graph.nodes.map(node => {
     if (!node?.props || Array.isArray(node.props) || typeof node.props !== 'object') return node;
     const def = definition(node.ref);
@@ -37,7 +38,11 @@ export function upgrade(graph) {
     }
     return { ...node, version: def.version, props };
   });
-  return changed ? { ...graph, nodes, highlights: graph.highlights ?? [] } : graph;
+  if (!changed) return graph;
+  const upgraded = { ...graph, nodes };
+  if (!Object.hasOwn(graph, 'highlights')) upgraded.highlights = [];
+  if (!Object.hasOwn(graph, 'compositions')) upgraded.compositions = [];
+  return upgraded;
 }
 
 const formats = {
@@ -133,7 +138,7 @@ export function unpack(graph, id) {
   graph.nodes.splice(graph.nodes.indexOf(element), 1, ...flat);
   graph.links = edges.map(e => ({ from: endpoint(e.from), to: endpoint(e.to) }));
   graph.output = endpoint(output);
-  for (const group of graph.highlights) {
+  for (const group of [...graph.highlights, ...(graph.compositions ?? [])]) {
     if (group.members.includes(id)) group.members = [...new Set(group.members.flatMap(member =>
       member === id ? [...names.values()] : [member]))];
   }
@@ -179,6 +184,10 @@ export function build(graph, dir, frame = 0, draft = false) {
   const publicNodes = new Map(graph.nodes.map(n => [n.id,n]));
   for (const link of graph.links) {
     fields(link, ['from','to'], 'link');
+    check(typeof link.from === 'string' && typeof link.to === 'string', 'Expected instance.port');
+  }
+  validateCompositions(graph, definition);
+  for (const link of graph.links) {
     port(publicNodes, link.from, true);
     port(publicNodes, link.to, false);
   }

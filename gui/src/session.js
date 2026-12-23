@@ -163,7 +163,7 @@ export function session(state, invoke, cli, { select, change, exitFocus }) {
         $('save').disabled = message.playing || !plan;
       } else if (!busy && action === 'select') select(selected);
       else if (!busy && action === 'change') {
-        if (id === 'sidebar' || (id === 'network' && message.args[0].startsWith('highlight-'))) change(message.args, selected);
+        if (id === 'sidebar' || (id === 'network' && /^(highlight-|composition-)/.test(message.args[0]))) change(message.args, selected);
         else if (id === 'viewer' && message.args[0] === 'set' && message.args[1] === selected &&
           state.graph.timeline.some(clip => clip.id === selected && clip.ref === 'ANM-transition') &&
           message.args.slice(2).every(pair => /^(start|duration)=\d+$/.test(pair))) change(message.args, selected);

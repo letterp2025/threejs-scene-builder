@@ -48,7 +48,7 @@ initNavigation();
 initGraph(() => toggleFocusMode('graph'));
 initPreview(() => toggleFocusMode('preview'));
 document.addEventListener('keydown', (event) => {
-  if (!event.defaultPrevented && event.key === 'Escape' && focusMode && !document.querySelector(':popover-open')) {
+  if (!event.defaultPrevented && event.key === 'Escape' && focusMode && !document.querySelector(':popover-open,dialog[open]')) {
     event.preventDefault();
     setFocusMode(null);
   }

@@ -1,6 +1,7 @@
 import { $, el, button, items } from './ui.js';
 import { propertyForm } from './properties.js';
 import { editOffset } from './runtime/motion.js';
+import { compositionIndex, instance } from './runtime/compositions.js';
 
 export function inspector(state, change) {
   const pane = $('inspector');
@@ -13,6 +14,9 @@ export function inspector(state, change) {
     return;
   }
   pane.append(el('h3', node.id), el('p', def.description), el('small', def.id + '  v' + node.version));
+  const index = compositionIndex(g);
+  const outputs = g.compositions.filter(group => instance(group.output) === node.id);
+  for (const group of outputs) compositionInputs(pane, state, change, group, index);
   if (def.properties.text?.multiline) {
     const warning = el('p', 'Title extends outside the frame. Check position, size and effects.', 'overflow-warning');
     warning.hidden = !state.overflow?.includes(node.id);
@@ -36,29 +40,14 @@ export function inspector(state, change) {
   if (def.outputs?.layer && g.output !== node.id + '.layer') {
     pane.append(button('Use as output', () => change(['output',node.id + '.layer'], node.id)));
   }
-  const ports = Object.entries(def.inputs ?? {}).map(([key,s]) => [key,s.type]);
-  for (const [key,s] of Object.entries(def.properties)) {
-    if (!node.target && s.type === 'number') ports.push([key,s.type]);
-  }
+  const ports = inputPorts(def);
   const controls = el('details');
   controls.append(el('summary', 'Number inputs'));
   for (const [key,type] of ports) {
     const to = node.id + '.' + key;
     const edge = g.links.find(l => l.to === to);
-    const picker = el('select');
-    picker.append(new Option(def.inputs?.[key]?.fallback ?? 'Local value',''));
-    for (const source of g.nodes.filter(n => n.id !== node.id)) {
-      for (const [port,t] of Object.entries(state.defs.get(source.ref).outputs)) {
-        const name = source.id + '.' + port;
-        if (t === type && (!edge || def.inputs?.[key]?.required || edge.from === name)) picker.append(new Option(name,name));
-      }
-    }
-    if (picker.length === 1) continue;
-    picker.value = edge?.from ?? '';
-    picker.onchange = () => change(!picker.value ? ['disconnect',to] :
-      ['connect',picker.value,to,...(edge ? ['replace'] : [])], node.id);
-    const row = el('label', key + ' input');
-    row.append(picker);
+    const row = portControl(state, change, index, node, key, type, edge);
+    if (!row) continue;
     if (type === 'number') {
       controls.append(row);
       if (edge) controls.open = true;
@@ -71,9 +60,60 @@ export function inspector(state, change) {
         change(['unpack', node.id], node.id);
     }));
   }
+  if (outputs.length) {
+    pane.append(el('p', 'To remove this node, change the finished layer or ungroup ' +
+      outputs.map(group => group.name).join(', ') + ' using Edit on the composition card.'));
+    return;
+  }
   pane.append(button('Remove ' + node.id, () => {
     if (window.confirm('Remove ' + node.id + ' and its links and attached clips?')) change(['remove',node.id], null);
   }, 'remove'));
+}
+
+function inputPorts(def) {
+  const ports = Object.entries(def.inputs ?? {}).map(([key,s]) => [key,s.type]);
+  for (const [key,s] of Object.entries(def.properties)) {
+    if (def.kind !== 'animation' && s.type === 'number') ports.push([key,s.type]);
+  }
+  return ports;
+}
+
+function portControl(state, change, index, node, key, type, edge, inside) {
+  const to = node.id + '.' + key;
+  const picker = el('select');
+  picker.append(new Option(state.defs.get(node.ref).inputs?.[key]?.fallback ?? 'Local value',''));
+  for (const source of state.graph.nodes) {
+    if (source.id === node.id || inside?.has(source.id)) continue;
+    const path = index.paths.get(index.owner.get(source.id)) ?? [];
+    for (const [port,t] of Object.entries(state.defs.get(source.ref).outputs)) {
+      const name = source.id + '.' + port;
+      if (t !== type || path.some(group => group.output !== name && !index.contents.get(group.id).has(node.id))) continue;
+      picker.append(new Option(name,name));
+    }
+  }
+  if (picker.length === 1) return null;
+  picker.value = edge?.from ?? '';
+  picker.onchange = () => change(!picker.value ? ['disconnect',to] :
+    ['connect',picker.value,to,...(edge ? ['replace'] : [])], state.selected);
+  const row = el('label', (inside ? to : key) + ' input');
+  row.append(picker);
+  return row;
+}
+
+function compositionInputs(pane, state, change, group, index) {
+  const inside = index.contents.get(group.id);
+  const details = el('details');
+  details.append(el('summary', group.name + ' · member inputs'));
+  for (const member of state.graph.nodes) {
+    if (!inside.has(member.id) || member.id === state.selected) continue;
+    for (const [key, type] of inputPorts(state.defs.get(member.ref))) {
+      const edge = state.graph.links.find(link => link.to === member.id + '.' + key);
+      if (edge && inside.has(instance(edge.from))) continue;
+      const row = portControl(state, change, index, member, key, type, edge, inside);
+      if (row) details.append(row);
+    }
+  }
+  if (details.childElementCount > 1) pane.append(details);
 }
 
 function alignmentControls(form, frames, choices) {

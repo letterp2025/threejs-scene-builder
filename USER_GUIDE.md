@@ -10,6 +10,7 @@ The graph file is the editable source for one scene. It stores:
 - Node and element instances, including the property values chosen for each instance.
 - Links between node inputs and outputs.
 - Animation instances, their timing and the node or element they target.
+- Named compositions, their members and their finished layers.
 - The selected output layer.
 
 Referenced image files belong in the project folder too. Their paths are relative to the graph file. Preview images and frame sequences can also be saved there, usually in a separate `renders/` folder.
@@ -81,6 +82,28 @@ To animate a flat layer, add **Transform**, connect the layer to its **source** 
 To save a still, pause at the desired frame and choose **File > Export PNG**. The native save dialog starts in the graph's folder and saves the current frame at the scene's full dimensions.
 
 See [Desktop Editor](gui/README.md) for workspace controls and playback behavior.
+
+## Build and fold a composition
+
+Choose **+ Composition** in the Scene graph toolbar. You can check members in the dialog, Ctrl-click several cards first, or start with a highlight. In a lesson such as **Build card A**, the editor suggests keeping a background shared by A, B and C outside the composition. Review the input links, give the group a name and choose the **Finished layer**.
+
+Click the green name above the final node to expand or collapse the group in place. Click the card itself to inspect that node. **Fit** brings everything into view. Highlights temporarily reveal their members. Selecting **None** restores your fold choices. Groups start collapsed when you reopen the project.
+
+For example, use these connections to animate the letter separately from the finished card.
+
+```text
+letterA.layer → moveLetter.source → moveLetter.layer → cardA.foreground
+backplate.layer → cardA.background
+cardA.layer → moveCard.source → moveCard.layer → changeToB.from
+```
+
+1. Put `letterA`, `moveLetter` and `cardA` in the composition. Choose `cardA.layer` as its finished layer. For the inner transform use transparent edges to reveal the background.
+2. Add **Transform 2d** to `moveLetter` to move the letter over the background. Add another clip to the outer `moveCard` to turn the entire card, including that moving letter. Both use the scene timeline.
+3. To change the contents, add nodes through Library and choose **Edit** beside the green name to include them. To finish with an effect, first connect the current finished layer to the effect. Include it, select its output as the new finished layer and review which connections will follow it before saving.
+4. In the final card's Inspector, use the regular inputs and **member inputs** to edit incoming connections while folded. To put one composition inside another, check it as a member of the enclosing composition or use **Inside** when creating a child.
+5. **Edit → Ungroup** removes the grouping and keeps the nodes, clips and links. To remove the final node itself, choose another finished layer or ungroup first.
+
+The project stores the grouping in [scene graph JSON](cli/README.md#compositions). Opening or closing a composition only changes the current view.
 
 ## Explore the visual library
 

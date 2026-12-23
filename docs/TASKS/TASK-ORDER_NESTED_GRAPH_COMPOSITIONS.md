@@ -2,7 +2,7 @@
 
 | Task ID | Status | Last updated |
 | --- | --- | --- |
-| THREEJS-GUI-009 | Plan finalized, ready for implementation | 2026-12-23 |
+| THREEJS-GUI-009 | Implemented | 2026-12-23 |
 
 ## Objective
 
@@ -107,13 +107,21 @@ Keep this release on one canvas and one scene clock. Defer separate child docume
 
 ## Acceptance checks
 
-- [ ] Create A, B and C from their lessons. All three can collapse independently around one shared backplate. A group with entirely private inputs collapses to its final card alone.
-- [ ] Compare frames before grouping, open, collapsed, after reopening and after ungrouping, including frames during both transitions. With identical processing links and values, preview and export match the original at each frame.
-- [ ] Use a visibly patterned background. Animate the letter independently, then scale or rotate the whole card. Verify both motions together, the other two cards and a second consumer of the original result. Disable the outer treatment by reconnecting the original layer and confirm the inner motion remains.
-- [ ] Add an effect inside an open group and make it the final output. Existing external consumers follow it. After save and reopen, the effect, connections and animations remain editable.
-- [ ] Connect and disconnect a collapsed input. Expand and verify the exact real port and wire. Exercise nested groups, shared final cards, Inspector selection, highlight stepping, Fit, pan and zoom.
-- [ ] Reject invalid membership, cycles, extra exits and missing ports with actionable errors and no partial writes. Check removal, element unpacking and ungrouping inside a parent.
-- [ ] Load a legacy graph, edit through both CLI and desktop, and reopen. Verify existing elements, highlights, target IDs, output selection and rendering. Confirm that toggling alone leaves the project file untouched.
+- [x] Create A, B and C from their lessons. All three can collapse independently around one shared backplate. A group with entirely private inputs collapses to its final card alone.
+- [x] Compare frames before grouping, open, collapsed, after reopening and after ungrouping, including frames during both transitions. With identical processing links and values, preview and export match the original at each frame.
+- [x] Use a visibly patterned background. Animate the letter independently, then scale or rotate the whole card. Verify both motions together, the other two cards and a second consumer of the original result. Disable the outer treatment by reconnecting the original layer and confirm the inner motion remains.
+- [x] Add an effect inside an open group and make it the final output. Existing external consumers follow it. After save and reopen, the effect, connections and animations remain editable.
+- [x] Connect and disconnect a collapsed input. Expand and verify the exact real port and wire. Exercise nested groups, shared final cards, Inspector selection, highlight stepping, Fit, pan and zoom.
+- [x] Reject invalid membership, cycles, extra exits and missing ports with actionable errors and no partial writes. Check removal, element unpacking and ungrouping inside a parent.
+- [x] Load a legacy graph, edit through both CLI and desktop, and reopen. Verify existing elements, highlights, target IDs, output selection and rendering. Confirm that toggling alone leaves the project file untouched.
+
+## Verification record
+
+- Built the desktop application with Cargo. Exercised the editor in Chromium using the project CLI in place of the native window bridge. The checks used temporary scene copies.
+- Compared PNGs from the playback and render plans at frames 0, 43, 83 and 119 of the A/B/C sequence. Grouping preserved the images. Repeated the comparison on a gradient background with inner translation and outer rotation at frames 0, 24, 45 and 83.
+- Checked manual selection, grouping from lessons, folding, Inspector selection, real input reconnection, output replacement, reopening and camera anchoring. Verified that folding left the file unchanged.
+- Checked three levels of nesting, shared final cards, two downstream consumers, element unpacking, removal and child promotion. Rejected invalid edits left the saved graph intact.
+- See [Build and fold a composition](../../USER_GUIDE.md#build-and-fold-a-composition) for the editor workflow and [CLI compositions](../../cli/README.md#compositions) for commands.
 
 ## Related documents
 

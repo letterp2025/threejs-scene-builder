@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { check, defaults, definition, search, settings } from './catalog.js';
 import { build, create, upgrade, unpack, runtime } from './graph.js';
 import { editOffset } from './browser/motion.js';
+import { editComposition, instance, proposeMembers } from './browser/compositions.js';
 import { inspectMedia } from './media/inspect.js';
 
 const commands = {
@@ -21,6 +22,10 @@ const commands = {
   'highlight-set': 'FILE ID key=value ...', 'highlight-update': 'FILE ID NAME DESCRIPTION MEMBER...',
   'highlight-member': 'FILE ID add|remove MEMBER...',
   'highlight-members': 'FILE ID MEMBER...', 'highlight-remove': 'FILE ID',
+  'composition-list': 'FILE', 'composition-propose': 'FILE HIGHLIGHT',
+  'composition-create': 'FILE ID NAME OUTPUT [parent=ID] MEMBER...',
+  'composition-update': 'FILE ID NAME OUTPUT MEMBER...',
+  'composition-ungroup': 'FILE ID',
   patterns: '', suggest: 'FILE'
 };
 
@@ -101,6 +106,10 @@ function edit(graph, cmd, args) {
       break;
     case 'remove':
       check(item, 'Unknown instance ' + id);
+      for (const group of graph.compositions) {
+        check(instance(group.output) !== id, id + ' finishes ' + group.id + '. Change its output or ungroup first.');
+        group.members = group.members.filter(member => member !== id);
+      }
       graph.nodes = graph.nodes.filter(n => n.id !== id);
       graph.timeline = graph.timeline.filter(n => n.id !== id && n.target !== id);
       graph.links = graph.links.filter(e => ![e.from,e.to].some(p => p.startsWith(id + '.')));
@@ -108,6 +117,11 @@ function edit(graph, cmd, args) {
       const remaining = new Set([...graph.nodes, ...graph.timeline].map(item => item.id));
       for (const group of graph.highlights) group.members = group.members.filter(member => remaining.has(member));
       graph.highlights = graph.highlights.filter(group => group.members.length);
+      break;
+    case 'composition-create':
+    case 'composition-update':
+    case 'composition-ungroup':
+      editComposition(graph, cmd, args);
       break;
     case 'highlight-add':
       graph.highlights.push({ id, name: ref, members: args.slice(2) });
@@ -217,6 +231,13 @@ async function run(cmd, ...params) {
   if (cmd === 'read') {
     build(graph, dir, 0, true);
     return result;
+  }
+  if (cmd === 'composition-list' || cmd === 'composition-propose') {
+    build(graph, dir, 0, true);
+    if (cmd === 'composition-list') return { file, compositions: graph.compositions };
+    const highlight = graph.highlights.find(group => group.id === args[0]);
+    check(highlight, 'Unknown highlight ' + args[0]);
+    return { file, ...proposeMembers(graph, highlight.members) };
   }
   if (cmd === 'highlight-list') {
     build(graph, dir, 0, true);
