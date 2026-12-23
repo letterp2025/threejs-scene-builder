@@ -352,6 +352,7 @@ try {
   const result = await run(...process.argv.slice(2));
   console.log(JSON.stringify({ ok: true, ...result }));
 } catch (error) {
-  console.error(JSON.stringify({ ok: false, command: process.argv[2], error: error.message }));
-  process.exitCode = 1;
+  const cancelled = error.code === 'RENDER_CANCELLED';
+  console.error(JSON.stringify({ ok: false, command: process.argv[2], error: error.message, cancelled }));
+  process.exitCode = cancelled ? 130 : 1;
 }

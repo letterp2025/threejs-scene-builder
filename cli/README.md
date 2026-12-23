@@ -44,6 +44,8 @@ node cli/main.js export scene.graph.json 0 89 render.mp4
 
 `export FILE FIRST LAST OUTPUT.mp4` includes both endpoints, starts output timestamps at zero and requires even dimensions. The receipt beside the movie records the source metadata, runtime, adapters and output settings. Preflight indexes the entire source. Reverse seeks restart decoding, so long sources can take time.
 
+Range renders and video exports print stage and frame progress to stderr about once per second. The final result remains one JSON object on stdout. Press **Ctrl+C** to cancel after the current frame; the CLI removes the unfinished MP4 and exits with status 130. Outputs with a duration of at least 10 seconds also get a checkpointed `OUTPUT.performance.json` file next to the output. It records running, complete, failed or cancelled status, frame progress, elapsed time, average frame rate, estimated remaining time and phase timings. The regular render receipt includes a performance summary too. Media indexing is reported as a stage; its current synchronous FFprobe scan cannot report per-source progress while it runs.
+
 ## Grain patches
 
 For a still, add one element to a new scene. It has no animation until you add a clip.

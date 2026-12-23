@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core';
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { adapters, prepareMedia } from './media/runtime.js';
 import { exportProfile, startExport } from './media/export.js';
@@ -7,6 +8,25 @@ import { fileURLToPath } from 'node:url';
 import { build } from './graph.js';
 import { check } from './catalog.js';
 import { objLoaderSource } from './obj-loader.js';
+import { numericRate } from './browser/time.js';
+
+const statusIntervalMs = 1000;
+const performanceCheckpointMs = 5000;
+const detailedPerformanceSeconds = 10;
+
+function rounded(value, digits = 3) {
+  return Number(value.toFixed(digits));
+}
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds)) return 'unknown';
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainder = total % 60;
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}` :
+    `${minutes}:${String(remainder).padStart(2, '0')}`;
+}
 
 export function browserPath() {
   if (process.env.THREEJS_BROWSER) return process.env.THREEJS_BROWSER;
@@ -44,50 +64,255 @@ export async function openPage(browser, plan) {
 
 export async function render(graph, file, start, end, destination, inline, sequence, movie = false, tools = adapters()) {
   const dir = dirname(file);
+  const totalStarted = performance.now();
+  const initialBuildStarted = performance.now();
   const first = build(graph, dir, start);
+  const initialBuildMs = performance.now() - initialBuildStarted;
   check(Number.isInteger(end) && end >= start && end < graph.settings.frames, 'Invalid inclusive end frame');
+  const totalFrames = end - start + 1;
   const output = resolve(dir, destination ?? (sequence ? 'renders' : 'preview.png'));
   if (movie) check(/\.mp4$/i.test(output), 'Expected an H.264 .mp4 destination');
   else if (!sequence && !inline) check(/\.png$/i.test(output), 'Expected a .png destination');
   const receipt = sequence ? join(output, 'receipt.json') : output + '.receipt.json';
+  const performanceFile = !inline && (sequence || movie) && totalFrames / numericRate(graph.settings.fps) >= detailedPerformanceSeconds ?
+    output + '.performance.json' : null;
+  const command = movie ? 'export' : sequence ? 'render' : 'preview';
+  const reportProgress = !inline && (sequence || movie);
   const actual = path => (existsSync(path) ? realpathSync(path) : path).toLowerCase();
   if (!inline) check(actual(receipt) !== actual(file), 'Receipt would overwrite the graph');
+  if (performanceFile) check(actual(performanceFile) !== actual(file) && actual(performanceFile) !== actual(output),
+    'Performance report would overwrite the graph or output');
   if (!inline && !sequence) for (const op of first.operations) if (op.asset)
     check(op.asset.toLowerCase() !== actual(output), 'Output would overwrite input ' + op.id);
-  const caps = movie ? tools.capabilities() : undefined;
-  const profile = movie && exportProfile(graph.settings, end - start + 1, caps, tools);
-  const media = prepareMedia(first, graph, tools, caps);
-  const executablePath = browserPath();
-  check(executablePath, 'Install Chrome or Edge, or set THREEJS_BROWSER to a Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true });
+
+  const phaseMs = {
+    initialGraphBuild: initialBuildMs,
+    exportPreflight: 0,
+    mediaIndexing: 0,
+    browserLaunch: 0,
+    pageSetup: 0,
+    graphEvaluation: 0,
+    sourceDecode: 0,
+    webglRender: 0,
+    outputWrite: 0,
+    encodeAndVerify: 0
+  };
+  let completedFrames = 0;
+  let frameLoopStarted = null;
+  let frameLoopEnded = null;
+  let currentFrame = null;
+  let cancelRequested = false;
   let writer;
+  let browser;
+  let media;
+  let statusTimer;
+  const runStartedAt = new Date().toISOString();
+  const report = performanceFile ? {
+    schemaVersion: 1,
+    runId: randomUUID(),
+    command,
+    status: 'running',
+    stage: 'checking-export-support',
+    graph: resolve(file),
+    output,
+    settings: { width: graph.settings.width, height: graph.settings.height, fps: graph.settings.fps },
+    range: { first: start, last: end, totalFrames, completedFrames: 0 },
+    startedAt: runStartedAt,
+    updatedAt: runStartedAt,
+    finishedAt: null,
+    metrics: {},
+    samples: []
+  } : null;
+  let lastStatusAt = totalStarted;
+  let lastCheckpointAt = totalStarted;
+
+  function snapshot(now = performance.now()) {
+    const elapsedMs = now - totalStarted;
+    const frameLoopMs = frameLoopStarted === null ? 0 : (frameLoopEnded ?? now) - frameLoopStarted;
+    const averageFramesPerSecond = frameLoopMs > 0 ? completedFrames / (frameLoopMs / 1000) : null;
+    return {
+      totalElapsedSeconds: rounded(elapsedMs / 1000),
+      frameLoopSeconds: rounded(frameLoopMs / 1000),
+      averageFramesPerSecond: averageFramesPerSecond === null ? null : rounded(averageFramesPerSecond),
+      averageFrameMilliseconds: completedFrames ? rounded(frameLoopMs / completedFrames) : null,
+      completedFrames,
+      phaseMilliseconds: Object.fromEntries(Object.entries(phaseMs).map(([key, value]) => [key, rounded(value)]))
+    };
+  }
+
+  function persistPerformance(status = report?.status, stage = report?.stage, error = undefined) {
+    if (!report || !performanceFile) return;
+    const now = performance.now();
+    report.status = status;
+    report.stage = stage;
+    report.updatedAt = new Date().toISOString();
+    report.range.completedFrames = completedFrames;
+    const metrics = snapshot(now);
+    report.range.percentComplete = rounded(completedFrames * 100 / totalFrames, 2);
+    report.progress = {
+      currentFrame: currentFrame === null ? null : currentFrame,
+      averageFramesPerSecond: metrics.averageFramesPerSecond,
+      estimatedSecondsRemaining: metrics.averageFramesPerSecond > 0 ?
+        rounded((totalFrames - completedFrames) / metrics.averageFramesPerSecond) : null
+    };
+    report.metrics = metrics;
+    if (error) report.error = error;
+    if (status === 'complete' || status === 'failed' || status === 'cancelled') report.finishedAt = report.updatedAt;
+    writeFileSync(performanceFile, JSON.stringify(report, null, 2) + '\n');
+  }
+
+  function addPerformanceSample(now = performance.now()) {
+    if (!report) return;
+    const metrics = snapshot(now);
+    const previous = report.samples.at(-1);
+    const elapsedDelta = metrics.totalElapsedSeconds - (previous?.elapsedSeconds ?? 0);
+    const frameDelta = completedFrames - (previous?.completedFrames ?? 0);
+    const windowFramesPerSecond = elapsedDelta > 0 ? frameDelta / elapsedDelta : null;
+    const remaining = Math.max(0, totalFrames - completedFrames);
+    report.samples.push({
+      at: new Date().toISOString(),
+      elapsedSeconds: metrics.totalElapsedSeconds,
+      completedFrames,
+      windowFramesPerSecond: windowFramesPerSecond === null ? null : rounded(windowFramesPerSecond),
+      averageFramesPerSecond: metrics.averageFramesPerSecond,
+      estimatedSecondsRemaining: metrics.averageFramesPerSecond > 0 ?
+        rounded(remaining / metrics.averageFramesPerSecond) : null
+    });
+  }
+
+  function emitStatus(stage, force = false) {
+    const now = performance.now();
+    if (!reportProgress || (!force && now - lastStatusAt < statusIntervalMs)) return;
+    lastStatusAt = now;
+    const metrics = snapshot(now);
+    const percent = totalFrames ? completedFrames * 100 / totalFrames : 100;
+    const eta = metrics.averageFramesPerSecond > 0 ?
+      formatDuration((totalFrames - completedFrames) / metrics.averageFramesPerSecond) : 'unknown';
+    const location = stage === 'rendering' && currentFrame !== null ?
+      `frame ${currentFrame - start + 1}/${totalFrames}` : `${completedFrames}/${totalFrames} frames`;
+    const speed = metrics.averageFramesPerSecond === null ? '' :
+      ` | ${metrics.averageFramesPerSecond.toFixed(2)} fps average`;
+    const progress = stage === 'rendering' ?
+      ` ${location} (${percent.toFixed(1)}%)${speed} | elapsed ${formatDuration(metrics.totalElapsedSeconds)} | ETA ${eta}` :
+      ` ${location} | elapsed ${formatDuration(metrics.totalElapsedSeconds)}`;
+    process.stderr.write(`[${command}] ${stage}${progress}\n`);
+
+    if (report && (force || now - lastCheckpointAt >= performanceCheckpointMs)) {
+      addPerformanceSample(now);
+      const status = ['complete', 'failed', 'cancelled'].includes(report.status) ? report.status : 'running';
+      persistPerformance(status, stage);
+      lastCheckpointAt = now;
+    }
+  }
+
+  function throwIfCancelled() {
+    if (!cancelRequested) return;
+    const error = new Error('Render cancelled by user.');
+    error.code = 'RENDER_CANCELLED';
+    throw error;
+  }
+
+  const onInterrupt = () => {
+    cancelRequested = true;
+    process.stderr.write(`[${command}] Cancellation requested; finishing the current frame before cleanup.\n`);
+  };
+  process.on('SIGINT', onInterrupt);
+
   try {
-    const page = await openPage(browser, first);
     if (!inline) mkdirSync(sequence ? output : dirname(output), { recursive: true });
+    if (report) {
+      addPerformanceSample(totalStarted);
+      persistPerformance('running', 'checking-export-support');
+    }
+
+    const preflightStarted = performance.now();
+    emitStatus('checking export support', true);
+    const caps = movie ? tools.capabilities() : undefined;
+    const profile = movie && exportProfile(graph.settings, totalFrames, caps, tools);
+    phaseMs.exportPreflight = performance.now() - preflightStarted;
+    throwIfCancelled();
+
+    emitStatus('indexing source media', true);
+    const mediaStarted = performance.now();
+    media = prepareMedia(first, graph, tools, caps);
+    phaseMs.mediaIndexing = performance.now() - mediaStarted;
+    throwIfCancelled();
+
+    const executablePath = browserPath();
+    check(executablePath, 'Install Chrome or Edge, or set THREEJS_BROWSER to a Chromium executable');
+    emitStatus('starting headless browser', true);
+    const browserStarted = performance.now();
+    browser = await chromium.launch({ executablePath, headless: true });
+    phaseMs.browserLaunch = performance.now() - browserStarted;
+
+    emitStatus('preparing graph renderer', true);
+    const pageSetupStarted = performance.now();
+    const page = await openPage(browser, first);
+    phaseMs.pageSetup = performance.now() - pageSetupStarted;
     if (movie) writer = startExport(output, profile, tools);
+    frameLoopStarted = performance.now();
+    emitStatus('rendering', true);
+    statusTimer = reportProgress ? setInterval(() => emitStatus('rendering', true), statusIntervalMs) : undefined;
+
     for (let frame = start; frame <= end; frame++) {
+      throwIfCancelled();
+      currentFrame = frame;
+      const graphStarted = performance.now();
       const plan = frame === start ? structuredClone(first) : build(graph, dir, frame);
+      phaseMs.graphEvaluation += performance.now() - graphStarted;
       const target = sequence ? join(output, String(frame).padStart(6, '0') + '.png') : output;
       for (const op of plan.operations) if (op.asset) {
         if (sequence) check(op.asset.toLowerCase() !== actual(target), 'Output would overwrite an input');
         op.asset = '/assets/' + op.id;
       }
+      const decodeStarted = performance.now();
       plan.pictures = await media.frames(frame);
+      phaseMs.sourceDecode += performance.now() - decodeStarted;
+      throwIfCancelled();
+      const renderStarted = performance.now();
       const png = await page.evaluate(p => window.draw(p), plan);
+      phaseMs.webglRender += performance.now() - renderStarted;
+      const outputStarted = performance.now();
       if (inline) return { png, frame };
       if (writer) await writer.write(Buffer.from(png, 'base64'));
       else writeFileSync(target, Buffer.from(png, 'base64'));
+      phaseMs.outputWrite += performance.now() - outputStarted;
+      completedFrames++;
+      currentFrame = null;
+      emitStatus('rendering');
     }
+
+    frameLoopEnded = performance.now();
+    throwIfCancelled();
+    emitStatus(movie ? 'finalizing and verifying MP4' : 'writing render receipt', true);
+    const finalizeStarted = performance.now();
     const encoding = await writer?.finish();
+    phaseMs.encodeAndVerify = performance.now() - finalizeStarted;
     writer = null;
-    const report = { output, start, end, browser: browser.version(), plan: first, graph,
-      media: media.diagnostics, encoding };
-    writeFileSync(receipt, JSON.stringify(report, null, 2) + '\n');
+    const performanceSummary = snapshot();
+    const outputReport = { output, start, end, browser: browser.version(), plan: first, graph,
+      media: media.diagnostics, encoding, performance: performanceSummary, performanceFile };
+    writeFileSync(receipt, JSON.stringify(outputReport, null, 2) + '\n');
+    if (report) {
+      addPerformanceSample();
+      persistPerformance('complete', 'complete');
+    }
+    emitStatus('complete', true);
     return { output, receipt, start, end, plan: first, encoding,
+      performance: performanceSummary, performanceFile,
       audioOmitted: media.diagnostics.sources.filter(s => s.audioOmitted).map(s => s.id) };
   } catch (error) {
-    throw new Error(output + '. ' + error.message, { cause: error });
+    const cancelled = cancelRequested || error.code === 'RENDER_CANCELLED';
+    const wrapped = new Error(output + '. ' + error.message, { cause: error });
+    if (cancelled) wrapped.code = 'RENDER_CANCELLED';
+    if (report) {
+      addPerformanceSample();
+      persistPerformance(cancelled ? 'cancelled' : 'failed', cancelled ? 'cancelled' : 'failed', wrapped.message);
+    }
+    throw wrapped;
   } finally {
-    await Promise.all([writer?.abort(), media.close(), browser.close()]);
+    clearInterval(statusTimer);
+    process.off('SIGINT', onInterrupt);
+    await Promise.all([writer?.abort(), media?.close(), browser?.close()]);
   }
 }
