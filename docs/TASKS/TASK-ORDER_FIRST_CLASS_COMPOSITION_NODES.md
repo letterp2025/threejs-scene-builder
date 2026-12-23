@@ -2,7 +2,7 @@
 
 | Task ID | Status | Last updated |
 | --- | --- | --- |
-| THREEJS-GUI-010 | Implemented, acceptance review in progress | 2026-12-23 |
+| THREEJS-GUI-010 | Implemented, acceptance incomplete | 2026-12-23 |
 
 ## Objective
 
@@ -155,12 +155,14 @@ Each card has an Expand or Collapse control. The editor keeps one branch open at
 - [x] Migrate an existing group-style composition and compare its output to the original at representative frames.
 - [ ] Confirm highlight selection, creation, and edits do not create or change composition nodes.
 - [ ] Reject incompatible ports, duplicate writers, missing output, cycles, invalid ownership, and broken migration without partial writes.
+- [ ] Add composition-specific automated regression coverage for Library insertion, collapse and reopen, exposed inputs, nested evaluation, migration, and invalid graph operations.
 
 ### Checks completed
 
 - In the assembled editor with read-only CLI data, expanded an existing two-member composition, selected an inner node and collapsed it. Both outside connections stayed attached. Library search returned Composition.
 - Compared the original flat graph and migrated graph in the same WebGL context at frames 0, 44, 84 and 119. The decoded pixels matched.
 - Exercised nested CLI insertion, duration and frame size, animation, shared input routing, disconnect, reconnect and ungrouping in a temporary graph.
+- The repository test suite passed 43 tests during review, but it contains no composition-specific automated tests. Composition acceptance coverage remains incomplete.
 
 ## Related documents
 
