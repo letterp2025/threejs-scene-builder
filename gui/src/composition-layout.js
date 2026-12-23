@@ -2,127 +2,112 @@ import { compositionIndex, instance } from './runtime/compositions.js';
 
 export const CARD_WIDTH = 248;
 export const CARD_HEIGHT = 116;
-export const BAR_HEIGHT = 30;
 const GAP_X = 104;
 const GAP_Y = 42;
-const PAD = 16;
+const PAD = 24;
 
-// Treat each expanded group as one rectangular block in its parent's layout.
-// Endpoint strings stay intact for editing and accessibility, even when a wire
-// terminates visually on a different card.
-export function compositionLayout(graph, expanded, highlight, focusOnly) {
-  const { contents, paths, owner } = compositionIndex(graph);
+// Lay out each expanded scope as a single box in its parent. External edges
+// keep their saved endpoints, even when drawn through a plug to an inner card.
+export function compositionLayout(graph, openId, highlight = new Set(), focusOnly = false) {
+  const { groups, owner, paths } = compositionIndex(graph);
+  const expanded = new Set((paths.get(openId) ?? []).map(group => group.id));
   const visible = new Map();
-  const bars = new Map();
-  const scopes = new Map();
-  const revealed = new Set();
-  const items = [...graph.timeline, ...graph.nodes];
+  const members = new Set();
+  const items = [...graph.nodes, ...graph.timeline];
   for (const item of items) {
     const path = paths.get(owner.get(item.target ?? item.id)) ?? [];
-    scopes.set(item.id, path);
-    if (highlight.has(item.id)) for (const group of path) revealed.add(group.id);
-  }
-  const open = id => expanded.has(id) || revealed.has(id);
-  for (const item of items) {
-    if (focusOnly && !highlight.has(item.id)) continue;
-    const path = scopes.get(item.id);
-    const folded = path.find(group => !open(group.id));
-    visible.set(item.id, folded ? instance(folded.output) : item.id);
-    if (folded && instance(folded.output) !== item.id) continue;
-    const controls = [];
-    for (const group of path) {
-      if (instance(group.output) === item.id) controls.push({
-        group, open: open(group.id), count: contents.get(group.id).size,
-      });
-      if (group === folded) break;
+    const proxy = path.find(group => !expanded.has(group.id))?.id ?? item.id;
+    visible.set(item.id, proxy);
+    if (highlight.has(item.id)) {
+      members.add(proxy);
+      for (const group of path) {
+        members.add(group.id);
+        if (!expanded.has(group.id)) break;
+      }
     }
-    bars.set(item.id, controls);
   }
-
+  const shown = id => visible.get(id) === id && (!focusOnly || members.has(id));
   const links = [];
-  for (const edge of [...graph.links, ...graph.timeline.map(clip => ({
-    from: clip.id, to: clip.target, animation: true,
-  }))]) {
-    const sourceId = visible.get(instance(edge.from));
-    const destinationId = visible.get(instance(edge.to));
-    if (sourceId && destinationId && sourceId !== destinationId)
-      links.push({ ...edge, sourceId, destinationId });
-  }
-
-  const positions = new Map();
   const boundaries = [];
-  function layout(ids, depth, group) {
-    const blocks = new Map();
-    const lookup = new Map();
-    for (const id of ids) {
-      const child = scopes.get(id)[depth];
-      const key = child && open(child.id) ? child : id;
-      if (!blocks.has(key)) blocks.set(key, { ids: [], rank: 0 });
-      const block = blocks.get(key);
-      block.ids.push(id);
-      lookup.set(id, block);
+  const positions = new Map();
+  const portMap = new Map();
+  function connect(edge, sourceId, destinationId) {
+    if (!shown(sourceId) || !shown(destinationId)) return;
+    const link = { ...edge, sourceId, destinationId };
+    let endpoint = edge.to;
+    while (expanded.has(link.destinationId)) {
+      const group = groups.get(link.destinationId);
+      const input = group.inputs.find(input => group.id + '.' + input.port === endpoint);
+      if (!input || !shown(instance(input.to))) break;
+      portMap.get(group.id).push({ edge: link, side: 'left', direction: 'input', endpoint: endpoint + ' → ' + input.to });
+      endpoint = input.to;
+      link.destinationId = instance(endpoint);
+      link.innerTo = endpoint;
     }
-    for (const [key, block] of blocks) {
-      if (typeof key === 'string') {
-        const offset = BAR_HEIGHT * bars.get(key).length;
-        block.width = CARD_WIDTH;
-        block.height = CARD_HEIGHT + offset;
-        block.place = (x, y) => positions.set(key, { x, y: y + offset });
-      } else Object.assign(block, layout(block.ids, depth + 1, key));
+    if (expanded.has(sourceId))
+      portMap.get(sourceId).push({ edge: link, side: 'right', direction: 'output', endpoint: edge.from });
+    links.push(link);
+  }
+  for (const id of expanded) portMap.set(id, []);
+  for (const edge of graph.links) connect(edge, instance(edge.from), instance(edge.to));
+  for (const clip of graph.timeline)
+    connect({ from: clip.id, to: clip.target, animation: true }, clip.id, clip.target);
+
+  function arrange(scope) {
+    const boxes = new Map();
+    for (const item of items) {
+      if (!shown(item.id) || owner.get(item.target ?? item.id) !== scope?.id) continue;
+      boxes.set(item.id, expanded.has(item.id) ? arrange(groups.get(item.id)) : { width: CARD_WIDTH, height: CARD_HEIGHT });
     }
-    const edges = links.map(edge => [lookup.get(edge.sourceId), lookup.get(edge.destinationId)])
-      .filter(([a, b]) => a && b && a !== b);
-    for (let pass = 0; pass < blocks.size; pass++) {
+    if (scope) {
+      boxes.set(scope.id, { width: CARD_WIDTH, height: CARD_HEIGHT });
+      if (scope.output) connect({ from: scope.output, to: scope.id + '.published', published: true },
+        instance(scope.output), scope.id);
+    }
+    const ranks = new Map([...boxes.keys()].map(id => [id, 0]));
+    const edges = graph.links.map(edge => [instance(edge.from), instance(edge.to)]);
+    for (const clip of graph.timeline) edges.push([clip.id, clip.target]);
+    for (let pass = 0; pass < boxes.size; pass++) {
       let changed = false;
-      for (const [a, b] of edges) {
-        if (b.rank <= a.rank) {
-          b.rank = a.rank + 1;
-          changed = true;
-        }
+      for (const [from, to] of edges) {
+        if (!boxes.has(from) || !boxes.has(to) || ranks.get(to) > ranks.get(from)) continue;
+        ranks.set(to, ranks.get(from) + 1);
+        changed = true;
       }
       if (!changed) break;
     }
+    if (scope && boxes.size > 1) ranks.set(scope.id, Math.max(...ranks.values()) + 1);
     const columns = new Map();
-    for (const block of blocks.values()) {
-      if (!columns.has(block.rank)) columns.set(block.rank, { blocks: [], width: 0, height: 0 });
-      const column = columns.get(block.rank);
-      column.width = Math.max(column.width, block.width);
-      column.height += block.height + (column.blocks.length ? GAP_Y : 0);
-      column.blocks.push(block);
+    for (const [id, rank] of ranks) {
+      if (!columns.has(rank)) columns.set(rank, []);
+      columns.get(rank).push(id);
     }
-    const ordered = [...columns].sort(([a], [b]) => a - b).map(([, column]) => column);
-    const width = PAD * 2 + ordered.reduce((w, col, i) => w + col.width + (i ? GAP_X : 0), 0);
-    const height = PAD * 2 + Math.max(0, ...ordered.map(col => col.height));
-    return { width, height, place(left, top) {
-      if (group) boundaries.push({ group, left, top, width, height });
-      let x = left + PAD;
-      for (const column of ordered) {
-        let y = top + (height - column.height) / 2;
-        for (const block of column.blocks) {
-          block.place(x + (column.width - block.width) / 2, y);
-          y += block.height + GAP_Y;
-        }
-        x += column.width + GAP_X;
+    const columnHeight = ids => ids.reduce((sum, id) => sum + boxes.get(id).height + GAP_Y, -GAP_Y);
+    const height = Math.max(CARD_HEIGHT, ...[...columns.values()].map(columnHeight)) + 2 * PAD;
+    let x = PAD;
+    for (const [, ids] of [...columns].sort(([a], [b]) => a - b)) {
+      const width = Math.max(...ids.map(id => boxes.get(id).width));
+      let y = (height - columnHeight(ids)) / 2;
+      for (const id of ids) {
+        const box = boxes.get(id);
+        box.x = x + (width - box.width) / 2;
+        box.y = y;
+        y += box.height + GAP_Y;
       }
-    } };
+      x += width + GAP_X;
+    }
+    return { width: Math.max(CARD_WIDTH + 2 * PAD, x - GAP_X + PAD), height, boxes, scope };
   }
-  const root = layout([...bars.keys()], 0);
-  root.place(0, 0);
-  for (const boundary of boundaries) {
-    boundary.ports = [];
-    for (const edge of links) {
-      const sourcePath = scopes.get(instance(edge.from)) ?? [];
-      const destinationPath = scopes.get(instance(edge.to)) ?? [];
-      const sourceInside = sourcePath.some(candidate => candidate.id === boundary.group.id);
-      const destinationInside = destinationPath.some(candidate => candidate.id === boundary.group.id);
-      if (sourceInside === destinationInside) continue;
-      boundary.ports.push({
-        edge,
-        side: destinationInside ? 'left' : 'right',
-        direction: destinationInside ? 'input' : 'output',
-        endpoint: destinationInside ? edge.to : edge.from,
-      });
+  function place(box, left, top) {
+    if (box.scope) boundaries.push({ group: box.scope, left, top, width: box.width,
+      height: box.height, ports: portMap.get(box.scope.id) });
+    for (const [id, child] of box.boxes) {
+      const x = left + child.x, y = top + child.y;
+      if (child.boxes) place(child, x, y);
+      else positions.set(id, { x, y });
     }
   }
-  return { width: root.width, height: root.height, positions, boundaries, bars, visible, links };
+  const root = arrange(null);
+  place(root, 0, 0);
+  return { width: root.width, height: root.height, positions, boundaries, visible, links, members, expanded };
 }

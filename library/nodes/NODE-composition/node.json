@@ -1,0 +1,23 @@
+{
+  "id": "NODE-composition",
+  "kind": "node",
+  "version": "1.0.0",
+  "description": "Named node with an editable inner graph",
+  "example": "add item NODE-composition",
+  "limits": "One published layer. Add nodes from the Library while the composition is open.",
+  "implementation": "composition",
+  "inputs": {},
+  "outputs": {
+    "layer": "layer"
+  },
+  "properties": {
+    "name": {
+      "label": "Composition name",
+      "type": "string",
+      "default": "Composition",
+      "maxLength": 120,
+      "help": "Name shown on the graph node",
+      "group": "Core"
+    }
+  }
+}

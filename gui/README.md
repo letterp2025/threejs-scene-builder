@@ -10,6 +10,14 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 - **Highlights** in the Scene graph toolbar lists saved teaching steps in order. Select a name, or use **Previous** and **Next**, to show and zoom into only that step's cards and their internal connections. Select **Show full graph** to reveal all cards while keeping the lesson selected, then select **Focus highlight** to return to its members. Choosing **None** clears the focus. Drag empty graph canvas to pan freely in any direction, including into space before the graph layout starts. Dragging cards does not move them. A yellow underline on the picker indicates that the graph has saved highlights. **New**, **Edit**, and **Remove** manage the steps; choose member cards and clips in the editor form.
 - The right sidebar holds **Inspector**, **Library** and **Project**. Use the arrow keys to switch tabs when a tab has focus.
 
+### Expand or collapse a composition
+
+Use **Expand** on a composition card to see its contents and boundary plugs. **Collapse** returns to a single named card with its outside connections. Existing compositions start collapsed when opening a project. The buttons change only the editor view.
+
+Search **Library** for **Composition** to insert one. A new composition opens immediately. Set its name and frame settings in the Inspector. The Library shows where new nodes will go. Select the last inner layer and choose **Use as composition output**, then collapse the composition and connect its layer to an outside node. Use **Composition inputs** to edit connections from outside. A shared source stays outside the border.
+
+The preview and transport follow the scene. Clip lanes show the open composition's local frames. A nested composition can have its own frame size, pixel aspect ratio, frame rate and duration. **Ungroup composition** permanently removes that node and brings its members into the parent graph.
+
 ### Arrange your workspace
 
 - **Resize** by dragging a divider. For a larger graph, drag the divider under the timeline upward. For a wider Inspector, drag the sidebar divider left. Double-click a divider to reset it. You can also Tab to a divider and use arrow keys. Hold Shift for larger steps.

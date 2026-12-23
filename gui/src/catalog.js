@@ -16,8 +16,10 @@ function blocked(state, motion, node) {
     if (writer) return writer.id + ' already writes ' + path + '. Edit or remove that clip first.';
   }
   if (motion.id === 'ANM-opacity-envelope' && !node.props.opacity) return 'Set a visible peak opacity first.';
-  if (state.graph.settings.frames < motion.properties.duration.min ||
-    (motion.id === 'ANM-opacity' && state.graph.settings.frames === 1)) return 'A fade needs at least two frames.';
+  const group = state.graph.compositions.find(group => group.members.includes(node.id));
+  const { frames } = group?.settings ?? state.graph.settings;
+  if (frames < motion.properties.duration.min ||
+    (motion.id === 'ANM-opacity' && frames === 1)) return 'A fade needs at least two frames.';
   return '';
 }
 
@@ -26,12 +28,14 @@ export function catalog(state, change) {
   list.replaceChildren();
   const query = $('search').value.trim().toLowerCase();
   const selected = state.graph?.nodes.find(n => n.id === state.selected);
+  const scope = state.graph?.nodes.find(n => n.id === state.openCompositionId);
+  if (scope) list.append(el('p', 'Adding to ' + scope.props.name));
   if (state.suggestionError && !query) {
     const warning = el('p', 'Suggestions unavailable. Reload the scene to retry.');
     warning.title = state.suggestionError;
     list.append(warning);
   }
-  if (state.suggestions?.length && !query) {
+  if (state.suggestions?.length && !query && !scope) {
     list.append(el('h3', 'Known patterns'));
     for (const suggestion of state.suggestions) {
       const evidence = suggestion.evidence.map(item => `${item.id} (${item.ref})`).join(', ');
@@ -60,6 +64,7 @@ export function catalog(state, change) {
           if (!path) return;
           args.push('file=' + path);
         }
+        if (kind !== 'animation' && state.openCompositionId) args.push('inside=' + state.openCompositionId);
         change([...args, ...options], id);
       };
       const needsTarget = kind === 'animation' && !selected;
@@ -83,5 +88,5 @@ export function catalog(state, change) {
       list.append(add);
     }
   }
-  if (!list.childElementCount) list.append(el('p','No matches'));
+  if (list.childElementCount === (scope ? 1 : 0)) list.append(el('p','No matches'));
 }

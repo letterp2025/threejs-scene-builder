@@ -5,6 +5,7 @@ import { numericRate } from './runtime/time.js';
 const fields = {
   width: { label: 'Width (px)', type: 'integer' },
   height: { label: 'Height (px)', type: 'integer' },
+  pixelAspectRatio: { label: 'Pixel aspect ratio', type: 'number' },
   fps: { label: 'Frame rate (fps)', help: 'Enter a number or fraction', unit: 'e.g. 30000/1001' },
   frames: { label: 'Total frames', type: 'integer' },
 };

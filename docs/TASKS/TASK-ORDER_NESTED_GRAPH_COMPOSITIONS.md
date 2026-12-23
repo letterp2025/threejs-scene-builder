@@ -2,7 +2,9 @@
 
 | Task ID | Status | Last updated |
 | --- | --- | --- |
-| THREEJS-GUI-009 | Implemented | 2026-12-23 |
+| THREEJS-GUI-009 | Superseded | 2026-12-23 |
+
+> This first pass groups existing flat nodes around a chosen member output. The current product contract makes composition a first-class canvas node with a Library workflow, exposed ports, and editable inner contents. See [THREEJS-GUI-010](TASK-ORDER_FIRST_CLASS_COMPOSITION_NODES.md).
 
 ## Objective
 

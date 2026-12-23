@@ -4,8 +4,10 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { check, defaults, definition, search, settings } from './catalog.js';
 import { build, create, upgrade, unpack, runtime } from './graph.js';
+import { numericRate } from './browser/time.js';
 import { editOffset } from './browser/motion.js';
-import { editComposition, instance, proposeMembers } from './browser/compositions.js';
+import { compositionIndex, disconnectCompositionInput, exposeCompositionInput,
+  instance, setCompositionOutput, ungroupComposition } from './browser/compositions.js';
 import { inspectMedia } from './media/inspect.js';
 
 const commands = {
@@ -22,10 +24,8 @@ const commands = {
   'highlight-set': 'FILE ID key=value ...', 'highlight-update': 'FILE ID NAME DESCRIPTION MEMBER...',
   'highlight-member': 'FILE ID add|remove MEMBER...',
   'highlight-members': 'FILE ID MEMBER...', 'highlight-remove': 'FILE ID',
-  'composition-list': 'FILE', 'composition-propose': 'FILE HIGHLIGHT',
-  'composition-create': 'FILE ID NAME OUTPUT [parent=ID] MEMBER...',
-  'composition-update': 'FILE ID NAME OUTPUT MEMBER...',
-  'composition-ungroup': 'FILE ID',
+  'composition-list': 'FILE', 'composition-settings': 'FILE ID key=value ...',
+  'composition-output': 'FILE ID ENDPOINT', 'composition-ungroup': 'FILE ID',
   patterns: '', suggest: 'FILE'
 };
 
@@ -75,13 +75,20 @@ function edit(graph, cmd, args) {
       const clip = cmd === 'animate';
       check(clip === (d.kind === 'animation'), 'Use animate for animations and add for nodes or elements');
       const props = defaults(d.properties);
-      const aligned = clip && d.alignment && args.slice(3).some(pair => pair.startsWith('editFrame='));
-      if (aligned) props.duration = Math.min(props.duration, graph.settings.frames);
-      assignClipOrNode(props, d, args.slice(clip ? 3 : 2), id, graph.settings.frames);
-      if (!clip && ref === 'NODE-video-source' && !args.slice(2).some(pair => pair.startsWith('durationFrames=')))
-        props.durationFrames = graph.settings.frames - props.startFrame;
+      const options = args.slice(clip ? 3 : 2);
+      const insideOption = clip ? undefined : options.find(pair => pair.startsWith('inside='));
+      const inside = insideOption?.slice(7);
+      check(inside !== '', 'Expected a composition ID after inside=');
+      const propertyPairs = insideOption ? options.filter(pair => pair !== insideOption) : options;
+      const container = graph.compositions.find(group => clip ? group.members.includes(target) : group.id === inside);
+      const frames = (container?.settings ?? graph.settings).frames;
+      const aligned = clip && d.alignment && options.some(pair => pair.startsWith('editFrame='));
+      if (aligned) props.duration = Math.min(props.duration, frames);
+      assignClipOrNode(props, d, propertyPairs, id, frames);
+      if (!clip && ref === 'NODE-video-source' && !propertyPairs.some(pair => pair.startsWith('durationFrames=')))
+        props.durationFrames = frames - props.startFrame;
       if (clip && !aligned && !args.slice(3).some(pair => pair.startsWith('duration='))) {
-        const available = graph.settings.frames - props.start - (props.hold ?? 0) - (props.exit ?? 0);
+        const available = frames - props.start - (props.hold ?? 0) - (props.exit ?? 0);
         props.duration = d.alignment ? Math.min(available, props.duration) : available;
       }
       if (ref === 'ANM-opacity' && !args.slice(3).some(pair => pair.startsWith('dOpacity='))) {
@@ -91,22 +98,39 @@ function edit(graph, cmd, args) {
       const node = { id, ref, version: d.version, props };
       if (clip) graph.timeline.push({ ...node, target });
       else {
+        if (inside) check(container, 'Unknown composition ' + inside);
+        if (ref === 'NODE-composition') {
+          const inherited = container?.settings ?? graph.settings;
+          graph.compositions.push({ id, members: [], inputs: [], output: null,
+            settings: { ...inherited, preserveResolutionWhenNested: true, preserveFrameRateWhenNested: true },
+            ...(inside ? { parentId: inside } : {}) });
+        }
+        container?.members.push(id);
         graph.nodes.push(node);
-        if (!graph.output && d.outputs.layer && !Object.values(d.inputs).some(port => port.required))
+        if (!inside && !graph.output && d.outputs.layer && d.implementation !== 'composition' &&
+          !Object.values(d.inputs).some(port => port.required))
           graph.output = id + '.layer';
       }
       break;
     }
     case 'set':
       check(item, 'Unknown instance ' + id);
-      assignClipOrNode(item.props, definition(item.ref), args.slice(1), id, graph.settings.frames);
+      assignClipOrNode(item.props, definition(item.ref), args.slice(1), id,
+        graph.compositions.find(group => group.members.includes(item.target ?? id))?.settings.frames ?? graph.settings.frames);
       break;
     case 'unpack':
       unpack(graph, id);
       break;
     case 'remove':
       check(item, 'Unknown instance ' + id);
+      if (item.ref === 'NODE-composition') {
+        check(!graph.links.some(edge => edge.from === id + '.layer') && graph.output !== id + '.layer' &&
+          !graph.compositions.some(group => group.output === id + '.layer'), 'Disconnect or ungroup ' + id + ' first');
+        ungroupComposition(graph, id);
+        break;
+      }
       for (const group of graph.compositions) {
+        for (const input of [...group.inputs]) if (instance(input.to) === id) disconnectCompositionInput(graph, input.to);
         check(instance(group.output) !== id, id + ' finishes ' + group.id + '. Change its output or ungroup first.');
         group.members = group.members.filter(member => member !== id);
       }
@@ -118,10 +142,36 @@ function edit(graph, cmd, args) {
       for (const group of graph.highlights) group.members = group.members.filter(member => remaining.has(member));
       graph.highlights = graph.highlights.filter(group => group.members.length);
       break;
-    case 'composition-create':
-    case 'composition-update':
+    case 'composition-output':
+      setCompositionOutput(graph, id, ref);
+      break;
+    case 'composition-settings': {
+      const group = graph.compositions.find(candidate => candidate.id === id);
+      check(group, 'Unknown composition ' + id);
+      const pairs = args.slice(1);
+      const durationPair = pairs.find(pair => pair.startsWith('duration='));
+      const numericPairs = pairs.filter(pair => !pair.startsWith('duration=') &&
+        !pair.startsWith('preserveResolutionWhenNested=') && !pair.startsWith('preserveFrameRateWhenNested='));
+      assign(group.settings, settings, numericPairs, id + '.settings');
+      for (const key of ['preserveResolutionWhenNested','preserveFrameRateWhenNested']) {
+        const pair = pairs.find(value => value.startsWith(key + '='));
+        if (pair) {
+          const value = pair.slice(key.length + 1);
+          check(value === 'true' || value === 'false', id + '.' + key + ' must be true or false');
+          group.settings[key] = value === 'true';
+        }
+      }
+      if (durationPair) {
+        const duration = Number(durationPair.slice(9));
+        check(Number.isFinite(duration) && duration > 0, id + '.duration must be positive seconds');
+        group.settings.frames = Math.max(1, Math.round(duration * numericRate(group.settings.fps)));
+      }
+      check(pairs.every(pair => /^(width|height|pixelAspectRatio|fps|frames|duration|preserveResolutionWhenNested|preserveFrameRateWhenNested)=/.test(pair)),
+        id + '.settings contains an unknown field');
+      break;
+    }
     case 'composition-ungroup':
-      editComposition(graph, cmd, args);
+      ungroupComposition(graph, id);
       break;
     case 'highlight-add':
       graph.highlights.push({ id, name: ref, members: args.slice(2) });
@@ -170,13 +220,43 @@ function edit(graph, cmd, args) {
       break;
     case 'connect':
       check(!target || target === 'replace', 'Expected replace to change an existing connection');
-      if (target === 'replace') graph.links = graph.links.filter(link => link.to !== ref);
-      graph.links.push({ from: id, to: ref });
+      {
+        let from = id;
+        const destination = ref;
+        const index = compositionIndex(graph);
+        const sourcePath = index.paths.get(index.owner.get(instance(from))) ?? [];
+        const destinationPath = index.paths.get(index.owner.get(instance(destination))) ?? [];
+        const leaving = sourcePath.filter(group => !destinationPath.some(candidate => candidate.id === group.id));
+        if (leaving.length) {
+          let result = leaving[0].output;
+          const seen = new Set();
+          while (result && index.groups.has(instance(result)) && !seen.has(instance(result))) {
+            seen.add(instance(result));
+            result = index.groups.get(instance(result)).output;
+          }
+          check(result === from, 'Connect ' + leaving[0].id + '.layer to nodes outside its composition');
+          from = leaving[0].id + '.layer';
+        }
+        if (target === 'replace') {
+          disconnectCompositionInput(graph, destination);
+          graph.links = graph.links.filter(link => link.to !== destination);
+        }
+        graph.links.push(exposeCompositionInput(graph, from, destination));
+      }
       break;
-    case 'disconnect':
-      check(graph.links.some(e => e.to === id), 'No connection to ' + id);
-      graph.links = graph.links.filter(e => e.to !== id);
+    case 'disconnect': {
+      let endpoint = id;
+      const index = compositionIndex(graph);
+      while (index.groups.has(instance(endpoint))) {
+        const group = index.groups.get(instance(endpoint));
+        const input = group.inputs.find(input => group.id + '.' + input.port === endpoint);
+        check(input, 'Unknown input ' + endpoint);
+        endpoint = input.to;
+      }
+      if (graph.links.some(edge => edge.to === endpoint)) graph.links = graph.links.filter(edge => edge.to !== endpoint);
+      else check(disconnectCompositionInput(graph, endpoint), 'No connection to ' + id);
       break;
+    }
     case 'output':
       graph.output = id;
       break;
@@ -232,12 +312,9 @@ async function run(cmd, ...params) {
     build(graph, dir, 0, true);
     return result;
   }
-  if (cmd === 'composition-list' || cmd === 'composition-propose') {
+  if (cmd === 'composition-list') {
     build(graph, dir, 0, true);
-    if (cmd === 'composition-list') return { file, compositions: graph.compositions };
-    const highlight = graph.highlights.find(group => group.id === args[0]);
-    check(highlight, 'Unknown highlight ' + args[0]);
-    return { file, ...proposeMembers(graph, highlight.members) };
+    return { file, compositions: graph.compositions };
   }
   if (cmd === 'highlight-list') {
     build(graph, dir, 0, true);

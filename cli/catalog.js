@@ -18,6 +18,7 @@ export function definition(id, version) {
 export const settings = {
   width: { type: 'integer', min: 1, max: 8192, default: 1920 },
   height: { type: 'integer', min: 1, max: 8192, default: 1080 },
+  pixelAspectRatio: { type: 'number', min: 0.1, max: 10, default: 1 },
   fps: { type: 'number', min: 1, max: 240, default: 30 },
   frames: { type: 'integer', min: 1, max: 1000000, default: 120 }
 };
@@ -33,7 +34,7 @@ for (const kind of ['node', 'element', 'animation']) {
     if (kind === 'node') {
       check(['number','grain','box','image','noiseMask','composite','background','pattern','shape',
         'text','scratches','flakes','transform','adjust','blur','glow','primitive','obj','camera',
-        'light','material','transition','videoSource'].includes(entry.implementation),
+        'light','material','transition','videoSource','composition'].includes(entry.implementation),
         'Unsupported implementation for ' + entry.id);
     }
     if (kind === 'element') {

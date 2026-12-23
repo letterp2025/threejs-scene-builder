@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { check, definition } from '../catalog.js';
-import { videoSample } from '../browser/time.js';
+import { videoSample, compositionClocks, scopedVideoSample } from '../browser/time.js';
 import { inspectMedia } from './inspect.js';
 import { ffprobeAdapter } from './adapters/ffprobe.js';
 import * as ffmpeg from './adapters/ffmpeg.js';
@@ -67,6 +67,7 @@ function videoInputs(plan, graph) {
     seen.add(id);
     const op = ops.get(id);
     if (op.implementation === 'videoSource') sources.add(op);
+    if (op.implementation === 'composition') visit(op.source);
     for (const key of Object.keys(definition(op.ref).inputs)) visit(op[key]);
   }
   visit(plan.output);
@@ -76,7 +77,7 @@ function videoInputs(plan, graph) {
     const transition = ops.get(clip.target);
     for (const side of ['from', 'to']) {
       let op = ops.get(transition[side]);
-      while (op?.source) op = ops.get(op.source);
+      while (op?.source && op.implementation !== 'composition') op = ops.get(op.source);
       if (op?.implementation !== 'videoSource') continue;
       const first = duration === 1 && side === 'from' ? start - 1 : start;
       if (first < 0) continue;
@@ -101,15 +102,15 @@ export function prepareMedia(plan, graph, tools = adapters(), capabilities) {
     try {
       if (!indexed.has(op.asset)) indexed.set(op.asset, indexSource(op.asset, tools, caps));
       const source = indexed.get(op.asset);
-      const sample = frame => videoSample(op.props, frame, plan.settings.fps);
+      const fps = plan.scopes?.find(scope => scope.id === op.scope)?.settings.fps ?? plan.settings.fps;
       const last = op.props.startFrame + op.props.durationFrames - 1;
-      source.locate(sample(last).sourceTimeSeconds);
+      source.locate(videoSample(op.props, last, fps).sourceTimeSeconds);
       let decoder;
       return {
         id: op.id, info: { id: op.id, ...source.info },
         async read(frame) {
           try {
-            const time = sample(frame).sourceTimeSeconds;
+            const time = scopedVideoSample(op.props, compositionClocks(plan, frame).get(op.scope)).sourceTimeSeconds;
             if (!time) {
               await decoder?.close();
               decoder = null;

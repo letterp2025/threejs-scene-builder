@@ -10,8 +10,8 @@ import { session } from './session.js';
 
 const { invoke } = window.__TAURI__.core;
 const cli = (...args) => invoke('scene', { args });
-const state = { entries: [], frame: 0, selected: null, revision: 0 };
-const editor = session(state, invoke, cli, { select, change, exitFocus: () => {
+const state = { entries: [], frame: 0, selected: null, revision: 0, openCompositionId: null };
+const editor = session(state, invoke, cli, { select, change, scope, exitFocus: () => {
   if (focusMode) setFocusMode(null);
 } });
 const { task } = editor;
@@ -45,7 +45,14 @@ function toggleFocusMode(panel) {
 }
 
 initNavigation();
-initGraph(() => toggleFocusMode('graph'));
+initGraph(() => toggleFocusMode('graph'), scope);
+function scope(id) {
+  state.openCompositionId = id;
+  catalog(state, change);
+  graphView(state, select, change);
+  timeline(state, select, change);
+  editor.scope(id);
+}
 initPreview(() => toggleFocusMode('preview'));
 document.addEventListener('keydown', (event) => {
   if (!event.defaultPrevented && event.key === 'Escape' && focusMode && !document.querySelector(':popover-open,dialog[open]')) {
@@ -99,6 +106,8 @@ function change([op, ...args], selected) {
   task(async () => {
     const result = await cli(op, state.file, ...args);
     state.graph = result.graph;
+    if (op === 'add' && args[1] === 'NODE-composition') state.openCompositionId = args[0];
+    if (!state.graph.compositions.some(group => group.id === state.openCompositionId)) state.openCompositionId = null;
     state.selected = items(state).some(n => n.id === selected) ? selected : null;
     const tab = ['add', 'animate', 'remove'].includes(op) ? (state.selected ? 'inspector' : 'library') : null;
     if (tab) showTab(tab);
@@ -113,8 +122,8 @@ function load(create, grain = false) {
     let result = await cli(create ? 'new' : 'read', file);
     if (grain) result = await cli('add',file,'background','ELM-noise-grain');
     if (focusMode) setFocusMode(null);
-    Object.assign(state, result, { frame: 0 });
-    state.selected = items(state)[0]?.id;
+    Object.assign(state, result, { frame: 0, openCompositionId: null });
+    state.selected = firstVisibleNode();
     showTab(state.selected ? 'inspector' : 'library');
     return refresh('read', state.selected ? 'inspector' : 'library');
   });
@@ -141,9 +150,14 @@ task(async () => {
   const file = await invoke('initial_graph');
   if (file) {
     Object.assign(state, await cli('read',file));
-    state.selected = items(state)[0]?.id;
+    state.selected = firstVisibleNode();
     showTab(state.selected ? 'inspector' : 'library');
     await refresh();
   }
   return await editor.reopen() || (file ? 'Ready' : 'Open a scene or create a new graph.');
 });
+
+function firstVisibleNode() {
+  const members = new Set(state.graph.compositions.flatMap(group => group.members));
+  return state.graph.nodes.find(node => !members.has(node.id))?.id;
+}

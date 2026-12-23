@@ -1,9 +1,5 @@
 import { $, el, button } from './ui.js';
-import { compositionLayout, CARD_WIDTH, CARD_HEIGHT, BAR_HEIGHT } from './composition-layout.js';
-import { editGroup } from './composition-editor.js';
-
-let expanded = new Set();
-const picked = new Set();
+import { compositionLayout, CARD_WIDTH, CARD_HEIGHT } from './composition-layout.js';
 let currentLayout;
 const GRID_SIZE = 15;
 const MIN_ZOOM = 0.05;
@@ -14,6 +10,7 @@ const canvas = $('graphCanvas');
 const edgeLayer = $('graphEdges');
 const nodeLayer = $('graphNodes');
 let graphState;
+let switchScope;
 let selectNode;
 let zoom = 1;
 let fitOnResize = true;
@@ -40,66 +37,6 @@ function svgElement(name, attributes = {}) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
-}
-
-function openComposition(group, highlight) {
-  const selection = picked.size ? [...picked] : [graphState.selected].filter(Boolean);
-  editGroup(graphState, group, highlight, selection, (args, selected) => {
-    picked.clear();
-    activeHighlight = null;
-    showingFullGraph = false;
-    graphChange(args, selected);
-  });
-}
-
-function selectVisibleMember() {
-  const selected = currentLayout.visible.get(graphState.selected);
-  if (selected && selected !== graphState.selected) selectNode(selected);
-}
-
-function toggleComposition(group, open) {
-  const id = group.output.split('.')[0];
-  const anchor = currentLayout.positions.get(id);
-  // Keep the toggled group in view when leaving a lesson.
-  if (activeHighlight) {
-    let parentId = group.parentId;
-    while (parentId) {
-      expanded.add(parentId);
-      parentId = graphState.graph.compositions.find(candidate => candidate.id === parentId).parentId;
-    }
-    activeHighlight = null;
-    showingFullGraph = false;
-  }
-  if (open) expanded.delete(group.id);
-  else expanded.add(group.id);
-  const before = graphViewport();
-  renderGraph(graphState, selectNode);
-  const after = currentLayout.positions.get(id);
-  if (after) {
-    restoreGraph({ ...before, fitOnResize: false, selectedEdgeKey,
-      centerX: before.centerX + after.x - anchor.x, centerY: before.centerY + after.y - anchor.y });
-  }
-  selectVisibleMember();
-  nodeLayer.querySelector('[data-group-id="' + group.id + '"]')?.focus({ preventScroll: true });
-}
-
-function addGroupControls(position, controls) {
-  controls.forEach(({ group, open, count }, i) => {
-    const bar = el('div', null, 'composition-bar');
-    bar.style.left = position.x + 'px';
-    bar.style.top = position.y - BAR_HEIGHT * (controls.length - i) + 'px';
-    bar.style.width = CARD_WIDTH + 'px';
-    const toggle = button('', () => toggleComposition(group, open));
-    toggle.append(el('span', open ? '▾' : '▸'), el('strong', group.name), el('span', String(count)));
-    toggle.dataset.groupId = group.id;
-    toggle.title = (open ? 'Collapse ' : 'Expand ') + group.name + ' · ' + count + ' members';
-    toggle.setAttribute('aria-label', toggle.title);
-    toggle.setAttribute('aria-expanded', String(open));
-    const edit = button('Edit', () => openComposition(group));
-    edit.setAttribute('aria-label', 'Edit composition ' + group.name);
-    bar.append(toggle, edit);
-    nodeLayer.append(bar);
-  });
 }
 
 function updateSurface() {
@@ -129,7 +66,8 @@ function fitGraph() {
 }
 
 export function graphViewport() {
-  return { zoom, fitOnResize, selectedEdgeKey, expanded: [...expanded], activeHighlight, showingFullGraph,
+  return { zoom, fitOnResize, selectedEdgeKey, activeHighlight, showingFullGraph,
+    openCompositionId: graphState?.openCompositionId ?? null,
     centerX: cameraX + lastWidth / (2 * zoom),
     centerY: cameraY + lastHeight / (2 * zoom) };
 }
@@ -138,11 +76,11 @@ export function restoreGraph(view) {
   if (!view || !viewport.clientWidth || !viewport.clientHeight) return;
   if (graphState?.graph && (selectedEdgeKey !== view.selectedEdgeKey ||
     activeHighlight !== view.activeHighlight || showingFullGraph !== view.showingFullGraph ||
-    JSON.stringify([...expanded]) !== JSON.stringify(view.expanded))) {
+    graphState.openCompositionId !== (view.openCompositionId ?? null))) {
     selectedEdgeKey = view.selectedEdgeKey;
-    expanded = new Set(view.expanded);
     activeHighlight = view.activeHighlight;
     showingFullGraph = view.showingFullGraph;
+    graphState.openCompositionId = view.openCompositionId ?? null;
     renderGraph(graphState, selectNode);
   }
   if (view.fitOnResize) return fitGraph();
@@ -183,45 +121,41 @@ function kindLabel(kind) {
 function addCard(state, item, position, selectedId, select) {
   const def = state.defs.get(item.ref);
   const kind = def?.kind ?? 'node';
-  const card = button('', event => {
-    if ((event.ctrlKey || event.metaKey) && !activeHighlight) {
-      if (!picked.size && currentLayout.positions.has(state.selected)) picked.add(state.selected);
-      if (picked.has(item.id)) picked.delete(item.id);
-      else picked.add(item.id);
-      renderGraph(state, select);
-      return;
-    }
-    if (picked.size) {
-      picked.clear();
-      renderGraph(state, select);
-    }
-    select(item.id);
-  }, `graph-card ${kind}`);
-  card.classList.toggle('is-picked', picked.has(item.id));
+  const card = button('', () => select(item.id), `graph-card ${kind}`);
   card.style.width = `${CARD_WIDTH}px`;
   card.style.height = `${CARD_HEIGHT}px`;
   card.style.left = `${position.x}px`;
   card.style.top = `${position.y}px`;
   card.dataset.nodeId = item.id;
-  card.setAttribute('aria-pressed', String(picked.size ? picked.has(item.id) : item.id === selectedId));
+  card.setAttribute('aria-pressed', String(item.id === selectedId));
 
   const incoming = currentLayout.links.filter(edge => !edge.animation && edge.destinationId === item.id);
   const outgoing = currentLayout.links.filter(edge => !edge.animation && edge.sourceId === item.id);
   const isOutput = currentLayout.visible.get(state.graph.output?.split('.')[0]) === item.id;
+  const composition = item.ref === 'NODE-composition';
   const status = el('span', '', 'graph-card-status');
-  if (isOutput) status.append(el('span', 'Output', 'graph-card-badge output'));
+  if (isOutput && !composition) status.append(el('span', 'Output', 'graph-card-badge output'));
   if (item.target) status.append(el('span', `Animates ${item.target}`, 'graph-card-badge target'));
   const top = el('span', null, 'graph-card-top');
-  top.append(el('span', kindLabel(kind), 'graph-card-kind'));
+  top.append(el('span', composition ? 'Composition' : kindLabel(kind), 'graph-card-kind'));
   top.append(status);
 
-  card.append(top, el('span', item.id, 'graph-card-title'));
-  card.append(el('span', `${item.ref}  |  v${item.version}`, 'graph-card-ref'));
-  if (def?.description) card.append(el('span', def.description, 'graph-card-description'));
+  if (composition) {
+    const group = state.graph.compositions.find(group => group.id === item.id);
+    const { width, height, frames, fps } = group.settings;
+    card.classList.add('composition');
+    card.append(top, el('span', item.props.name, 'graph-card-title'),
+      el('span', (isOutput ? 'Output · ' : '') + item.id + ' · ' + group.members.length + ' inside', 'graph-card-ref'),
+      el('span', width + ' × ' + height + ' · ' + frames + ' frames at ' + fps + ' fps', 'graph-card-description'));
+  } else {
+    card.append(top, el('span', item.id, 'graph-card-title'));
+    card.append(el('span', item.ref + '  |  v' + item.version, 'graph-card-ref'));
+    if (def?.description) card.append(el('span', def.description, 'graph-card-description'));
+  }
 
   const ports = el('span', null, 'graph-card-ports');
   const portNames = [
-    ...incoming.map(edge => 'in ' + (edge.to.startsWith(item.id + '.') ? edge.to.split('.')[1] : edge.to)),
+    ...incoming.map(edge => 'in ' + (edge.published ? 'published' : (edge.innerTo ?? edge.to).split('.')[1])),
     ...outgoing.map((edge) => `out ${edge.from.split('.')[1]}`),
   ];
   for (const name of portNames.slice(0, 3)) ports.append(el('span', name, 'graph-port'));
@@ -233,6 +167,16 @@ function addCard(state, item, position, selectedId, select) {
     : `${incoming.length} incoming, ${outgoing.length} outgoing connections`;
   card.title = `${item.id} | ${def?.id ?? item.ref} | ${relationText}`;
   card.setAttribute('aria-label', `${item.id}, ${kindLabel(kind)}, ${def?.id ?? item.ref}. ${relationText}${isOutput ? '. Scene output.' : ''} Select to inspect.`);
+  if (composition) {
+    const open = currentLayout.expanded.has(item.id);
+    const toggle = button(open ? '▾ Collapse' : '▸ Expand', () => switchScope(item.id), 'composition-toggle');
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', (open ? 'Collapse ' : 'Expand ') + item.props.name);
+    toggle.style.left = (position.x + CARD_WIDTH - 88) + 'px';
+    toggle.style.top = (position.y + 5) + 'px';
+    nodeLayer.append(toggle);
+    card.setAttribute('aria-label', item.props.name + '. ' + card.getAttribute('aria-label'));
+  }
   return card;
 }
 
@@ -339,6 +283,8 @@ function addEdges(links, positions, boundaries, boundaryElements) {
       'aria-label': `${edge.from} ${edge.animation ? 'animates' : 'connects to'} ${edge.to}`,
     });
     path.dataset.edgeKey = key;
+    path.dataset.sourceId = sourceId;
+    path.dataset.destinationId = destinationId;
     const title = svgElement('title');
     title.textContent = `${edge.from} → ${edge.to}`;
     path.append(title);
@@ -387,11 +333,10 @@ function renderGraph(state, select) {
   if (!state?.graph) return;
   if (highlightFile !== state.file) {
     highlightFile = state.file;
-    expanded.clear();
-    picked.clear();
     activeHighlight = null;
     showingFullGraph = false;
   }
+  if (state.openCompositionId && !currentLayout?.expanded.has(state.openCompositionId)) activeHighlight = null;
   const highlights = state.graph.highlights ?? [];
   if (!highlights.some(group => group.id === activeHighlight)) activeHighlight = null;
   const picker = $('highlightPicker');
@@ -408,11 +353,14 @@ function renderGraph(state, select) {
   $('highlightNew').disabled = !state.graph.nodes.length && !state.graph.timeline.length;
   const activeIndex = highlights.findIndex(group => group.id === activeHighlight);
   const active = activeIndex >= 0 ? highlights[activeIndex] : null;
-  if (active) picked.clear();
-  const create = $('compositionNew');
-  create.disabled = !state.graph.nodes.length;
-  create.title = active ? 'Create composition from highlight' : 'Ctrl-click cards to select several, or choose members in the dialog';
-  create.onclick = () => openComposition(null, active);
+  const composition = state.graph.compositions.find(group => group.id === state.openCompositionId);
+  const scopeButton = $('compositionOpen');
+  const selectedNode = state.graph.nodes.find(node => node.id === state.selected);
+  scopeButton.hidden = !composition && selectedNode?.ref !== 'NODE-composition';
+  scopeButton.disabled = false;
+  scopeButton.textContent = composition ? 'Collapse' : 'Expand';
+  $('compositionScope').textContent = composition
+    ? 'Inside / ' + (state.graph.nodes.find(node => node.id === composition.id)?.props.name ?? composition.id) : '';
   $('highlightGuide').hidden = !active;
   if (active) {
     $('highlightStep').textContent = `Step ${activeIndex + 1} of ${highlights.length}`;
@@ -422,12 +370,11 @@ function renderGraph(state, select) {
     $('highlightPrevious').disabled = activeIndex === 0;
     $('highlightNext').disabled = activeIndex === highlights.length - 1;
   }
-  const members = new Set(active?.members ?? []);
-  for (const id of expanded) if (!state.graph.compositions.some(group => group.id === id)) expanded.delete(id);
-  const layout = compositionLayout(state.graph, expanded, members, active && !showingFullGraph);
+  const highlight = new Set(active?.members ?? []);
+  if (state.openCompositionId && !composition) state.openCompositionId = null;
+  const layout = compositionLayout(state.graph, state.openCompositionId, highlight, active && !showingFullGraph);
   currentLayout = layout;
-  for (const id of picked) if (!layout.positions.has(id)) picked.delete(id);
-  create.textContent = '+ Composition' + (picked.size ? ' (' + picked.size + ')' : '');
+  const { members } = layout;
   worldWidth = layout.width;
   worldHeight = layout.height;
   edgeLayer.setAttribute('viewBox', `0 0 ${worldWidth} ${worldHeight}`);
@@ -465,13 +412,10 @@ function renderGraph(state, select) {
       if (members.has(item.id)) card.setAttribute('aria-label', `${card.getAttribute('aria-label')} Member of ${active.name}.`);
     }
     nodeLayer.append(card);
-    addGroupControls(position, layout.bars.get(item.id));
   }
   addEdges(layout.links, layout.positions, layout.boundaries, boundaryElements);
   if (active) for (const edge of edgeLayer.querySelectorAll('.graph-edge')) {
-    const [, source, destination] = edge.dataset.edgeKey.split('|');
-    const sourceId = source.split('.')[0];
-    const destinationId = destination.split('.')[0];
+    const { sourceId, destinationId } = edge.dataset;
     edge.classList.add(members.has(sourceId) && members.has(destinationId) ? 'is-highlighted' : 'is-dimmed');
   }
 
@@ -480,7 +424,7 @@ function renderGraph(state, select) {
   }
 
   const key = JSON.stringify({ file: state.file, compositions: state.graph.compositions, nodes: state.graph.nodes.map(({ id, ref }) => [id, ref]), links: state.graph.links, timeline: state.graph.timeline.map(({ id, ref, target }) => [id, ref, target]) });
-  const viewKey = `${activeHighlight ?? ''}:${active?.members.join(',') ?? ''}|${showingFullGraph}`;
+  const viewKey = `${state.openCompositionId ?? ''}|${activeHighlight ?? ''}:${active?.members.join(',') ?? ''}|${showingFullGraph}`;
   const shouldFit = key !== layoutKey || viewKey !== lastViewKey;
   layoutKey = key;
   lastViewKey = viewKey;
@@ -511,18 +455,30 @@ function openHighlightEditor(group) {
   $('highlightName').focus();
 }
 
-export function initGraph(onFocus) {
+export function initGraph(onFocus, onScope) {
   if (initialized) return;
   initialized = true;
   $('graphZoomIn').addEventListener('click', () => zoomAtCenter(1.25));
   $('graphZoomOut').addEventListener('click', () => zoomAtCenter(0.8));
   $('graphFit').addEventListener('click', fitGraph);
   $('graphFocus').addEventListener('click', () => onFocus?.());
+  switchScope = id => {
+    const group = graphState?.graph?.compositions.find(group => group.id === id);
+    if (!group) return;
+    const closing = currentLayout.expanded.has(id);
+    graphState.openCompositionId = closing ? group.parentId ?? null : id;
+    activeHighlight = null;
+    showingFullGraph = false;
+    selectedEdgeKey = null;
+    renderGraph(graphState, selectNode);
+    selectNode(id);
+    onScope?.(graphState.openCompositionId);
+  };
+  $('compositionOpen').addEventListener('click', () => switchScope(graphState?.openCompositionId ?? graphState?.selected));
   $('highlightPicker').addEventListener('change', event => {
     activeHighlight = event.target.value || null;
     showingFullGraph = false;
     renderGraph(graphState, selectNode);
-    if (!activeHighlight) selectVisibleMember();
   });
   $('highlightView').addEventListener('click', () => {
     if (!activeHighlight) return;

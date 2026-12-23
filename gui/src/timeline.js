@@ -66,7 +66,16 @@ export function timeline(state, select, change) {
   setFrame(state.frame);
   const clips = $('clips');
   clips.replaceChildren();
+  const scope = state.graph.compositions.find(group => group.id === state.openCompositionId);
+  if (scope) {
+    const name = state.graph.nodes.find(node => node.id === scope.id).props.name;
+    const { frames, fps } = scope.settings;
+    clips.append(el('small', name + ' · ' + frames + ' frames at ' + fps + ' fps'));
+  }
   for (const clip of state.graph.timeline) {
+    const owner = state.graph.compositions.find(group => group.members.includes(clip.target));
+    if (owner !== scope) continue;
+    const { frames } = scope?.settings ?? state.graph.settings;
     const row = el('div', null, 'track');
     const lane = el('div', null, 'lane');
     const bar = button(clip.id, () => select(clip.id));

@@ -2,17 +2,18 @@ import { check, definition, validateProperties } from './catalog.js';
 
 import { absolute, ownership, sample, targetIssue } from './browser/motion.js';
 
-export function evaluate(graph, frame) {
+export function evaluate(graph, projectFrame, clockFor) {
   const nodes = structuredClone(graph.nodes);
   const writers = new Map();
   for (const clip of graph.timeline) {
+    const { frame, settings } = clockFor?.(clip.target) ?? { frame: projectFrame, settings: graph.settings };
     const motion = definition(clip.ref, clip.version);
     check(motion.kind === 'animation', clip.id + ' requires an animation');
     const p = clip.props;
     validateProperties(motion.properties, p, clip.id);
-    check(p.start < graph.settings.frames, clip.id + '.start must fall inside the scene');
-    if (motion.fitScene) check(p.start + p.duration + (p.hold ?? 0) + (p.exit ?? 0) <= graph.settings.frames,
-      clip.id + '.start plus duration must fit within ' + graph.settings.frames + ' frames');
+    check(p.start < settings.frames, clip.id + '.start must fall inside the scene');
+    if (motion.fitScene) check(p.start + p.duration + (p.hold ?? 0) + (p.exit ?? 0) <= settings.frames,
+      clip.id + '.start plus duration must fit within ' + settings.frames + ' frames');
     check(p.exit !== 1, clip.id + '.exit needs at least two frames or zero');
     check(p.phase !== 'exit' || !p.exit, clip.id + ' cannot add a second exit to an exit clip');
     check(!p.hold || p.exit, clip.id + '.hold needs an exit, otherwise the result holds through scene end');
@@ -26,7 +27,7 @@ export function evaluate(graph, frame) {
       const path = target.id + '.' + key;
       check(!graph.links.some(edge => edge.to === path), path + ' already connected');
       const previous = writers.get(path) ?? [];
-      const { start, end } = ownership(mode, p, graph.settings.frames);
+      const { start, end } = ownership(mode, p, settings.frames);
       const conflict = previous.find(other => start < other.end && other.start < end);
       check(!conflict, 'Overlapping clips on ' + path + '. ' + conflict?.id + ' owns frames ' +
         conflict?.start + ' through ' + (conflict?.end - 1) + ', conflicting with ' + clip.id);

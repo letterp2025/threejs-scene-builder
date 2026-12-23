@@ -57,7 +57,7 @@ export function initPlayback(state, report = () => {}, requestFrame) {
       plan = next;
       hasVideo = next.operations.some(op => op.implementation === 'videoSource');
       await draw(plan, state.frame);
-      showPreview(renderer.canvas);
+      showPreview(renderer.canvas, plan.settings.pixelAspectRatio);
       $('save').disabled = $('frame').disabled = false;
       $('play').disabled = plan.settings.frames < 2;
       return renderer.overflowingTitles();

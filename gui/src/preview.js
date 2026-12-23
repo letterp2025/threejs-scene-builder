@@ -14,6 +14,7 @@ let panY = 0;
 let fitWidth = 0;
 let fitHeight = 0;
 let previousRatio = 0;
+let pixelAspectRatio = 1;
 let onFocusMode;
 let initialized = false;
 let drag = null;
@@ -38,7 +39,7 @@ function frameRect() {
   const verticalPadding = 32;
   const availableWidth = Math.max(1, monitor.clientWidth - horizontalPadding);
   const availableHeight = Math.max(1, monitor.clientHeight - verticalPadding);
-  const ratio = image.width / image.height;
+  const ratio = image.width * pixelAspectRatio / image.height;
   fitWidth = Math.min(availableWidth, availableHeight * ratio);
   fitHeight = fitWidth / ratio;
   if (fitHeight > availableHeight) {
@@ -160,9 +161,10 @@ export function initPreview(focusMode) {
   }
 }
 
-export function showPreview(canvas) {
+export function showPreview(canvas, aspect = 1) {
+  pixelAspectRatio = aspect;
   image = canvas;
-  const ratio = canvas.width / canvas.height;
+  const ratio = canvas.width * pixelAspectRatio / canvas.height;
   if (previousRatio && Math.abs(ratio - previousRatio) > 0.001) fitImage();
   previousRatio = ratio;
   if (canvas.parentNode !== stage) stage.replaceChildren(canvas);

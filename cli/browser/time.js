@@ -67,3 +67,33 @@ export function videoSample({ startFrame, durationFrames, sourceInSeconds }, fra
     sourceTimeSeconds: active ? sourceTimeAtFrame(sourceInSeconds, startFrame, frame, projectFrameRate) : null
   };
 }
+
+// Sample child timelines from the time actually displayed by their parent.
+// A preserved clock holds its last whole sample until the next child frame.
+export function compositionClocks(plan, frame) {
+  const clocks = new Map();
+  const root = { settings: plan.settings, frame, seconds: frame / numericRate(plan.settings.fps), active: true };
+  clocks.set(undefined, root);
+  for (const { id, parentId, settings } of plan.scopes ?? []) {
+    const parent = clocks.get(parentId);
+    const rate = numericRate(settings.fps);
+    const exact = parent.seconds * rate;
+    const position = Math.abs(exact - Math.round(exact)) < 1e-8 ? Math.round(exact) : exact;
+    const local = settings.preserveFrameRateWhenNested ? Math.floor(position) : position;
+    const size = settings.preserveResolutionWhenNested ? settings : { ...settings,
+      width: parent.settings.width, height: parent.settings.height, pixelAspectRatio: parent.settings.pixelAspectRatio };
+    clocks.set(id, { frame: local, seconds: local / rate, settings: size,
+      active: parent.active && position < settings.frames });
+  }
+  return clocks;
+}
+
+export function scopedVideoSample(props, clock) {
+  const sample = videoSample(props, Math.floor(clock.frame), clock.settings.fps);
+  if (!clock.active) return { ...sample, active: false, sourceTimeSeconds: null };
+  if (sample.active && !Number.isInteger(clock.frame)) {
+    sample.sourceTimeSeconds = addRationals(decimalRational(props.sourceInSeconds),
+      rational(Math.round((clock.frame - props.startFrame) * 1e9 / numericRate(clock.settings.fps)), 1e9));
+  }
+  return sample;
+}

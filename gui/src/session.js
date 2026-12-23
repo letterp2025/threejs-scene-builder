@@ -5,7 +5,7 @@ import { snapshot, restore } from './panel-state.js';
 import { download, initPlayback } from './playback.js';
 import { setFrame } from './timeline.js';
 
-export function session(state, invoke, cli, { select, change, exitFocus }) {
+export function session(state, invoke, cli, { select, change, scope, exitFocus }) {
   const windows = new Map();
   let mediaSession;
   const requestFrame = frame => invoke('media_frame', { graphFile: state.file, session: mediaSession, frame });
@@ -162,6 +162,7 @@ export function session(state, invoke, cli, { select, change, exitFocus }) {
         state.frame = message.frame;
         $('save').disabled = message.playing || !plan;
       } else if (!busy && action === 'select') select(selected);
+      else if (!busy && action === 'scope' && id === 'network') scope(message.id);
       else if (!busy && action === 'change') {
         if (id === 'sidebar' || (id === 'network' && /^(highlight-|composition-)/.test(message.args[0]))) change(message.args, selected);
         else if (id === 'viewer' && message.args[0] === 'set' && message.args[1] === selected &&
@@ -185,6 +186,7 @@ export function session(state, invoke, cli, { select, change, exitFocus }) {
       layout.focus(id);
     },
     select(id) { for (const child of windows.values()) child.send('select', id); },
+    scope(id) { for (const child of windows.values()) child.send('scope', id); },
     download: () => download(state, invoke, () => windows.get('viewer')?.request('capture') ?? playback.capture()),
   };
 }

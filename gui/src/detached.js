@@ -30,7 +30,7 @@ if (id === 'viewer') {
   initPreview();
   playback = initPlayback(state, (frame, playing) => send('frame', { frame, playing }), requestFrame);
 } else if (id === 'network') {
-  initGraph();
+  initGraph(undefined, id => send('scope', { id }));
 } else {
   initNavigation();
   $('search').oninput = () => catalog(state, change);
@@ -68,6 +68,10 @@ async function handle(action, data) {
         return overflow;
       }
       restore(id, data.view);
+      break;
+    case 'scope':
+      state.openCompositionId = data;
+      draw('scope');
       break;
     case 'select':
       if (state.selected !== data) {

@@ -114,25 +114,27 @@ node cli/main.js highlight-remove scene.graph.json title-reveal
 
 ## Compositions
 
-Use the existing scene file in place of `$file`. In a scene where `backplate` feeds all three cards, the proposal for the A lesson leaves it shared. Review the returned `members` and `shared` lists before creating the group.
+Create a composition in a scene with a shared `backplate`. Choose fresh instance IDs. This example publishes a text card and applies a transform to the whole card.
 
 ```powershell
-node cli/main.js composition-propose $file build-card-a
-node cli/main.js composition-create $file buildA "Build card A" cardA.layer letterA cardA
+node cli/main.js add $file buildA NODE-composition "name=Build card A"
+node cli/main.js composition-settings $file buildA width=1920 height=1080 fps=30 duration=4
+node cli/main.js add $file titleA NODE-text inside=buildA text=A
+node cli/main.js add $file mixA NODE-composite inside=buildA
+node cli/main.js connect $file backplate.layer mixA.background
+node cli/main.js connect $file titleA.layer mixA.foreground
+node cli/main.js composition-output $file buildA mixA.layer
+node cli/main.js add $file finish NODE-transform
+node cli/main.js connect $file buildA.layer finish.source
+node cli/main.js output $file finish.layer
 node cli/main.js composition-list $file
-node cli/main.js add $file finish NODE-transform scale=1.1
-node cli/main.js connect $file cardA.layer finish.source
-node cli/main.js composition-update $file buildA "Finished A" finish.layer letterA cardA finish
-node cli/main.js composition-create $file title "Letter" letterA.layer parent=buildA letterA
-node cli/main.js composition-ungroup $file title
-node cli/main.js composition-ungroup $file buildA
 ```
 
-- `composition-create FILE ID NAME OUTPUT [parent=ID] MEMBER...` accepts real instance IDs and existing sibling compositions written as `"@groupId"`. A child can take direct members from its parent. To wrap an existing group, use its published layer and include its quoted group token.
-- `composition-update FILE ID NAME OUTPUT MEMBER...` replaces the name, finished layer and complete direct membership, including any child group tokens to retain. Omitted entries move up one level. Changing the layer moves external consumers, enclosing results and scene output that used the previous result to the new endpoint. Links feeding the new effect remain intact.
-- `composition-ungroup FILE ID` promotes the contents one level. `composition-list FILE` and `composition-propose FILE HIGHLIGHT` are read-only. Clips follow their target. Use real node IDs for links, properties, output selection and animations.
+Connect to the inner destination to expose a typed composition input. Use `disconnect FILE mixA.background` to remove that mapping. Multiple consumers can use `buildA.layer`. Nest another composition with `inside=buildA`. Animation clips inherit the clock of their target.
 
-Each composition publishes one layer to any number of consumers. An additional internal output feeding another branch must stay outside the group. Inputs are derived from the real incoming links. Invalid edits fail before the file is replaced.
+Composition settings inherit the containing size, pixel aspect ratio, frame rate and frame count at insertion. Set `duration` in seconds or `frames` as an integer. The layer becomes transparent after its duration. Set `preserveResolutionWhenNested=false` to use the parent size or `preserveFrameRateWhenNested=false` to sample at parent times between local frames.
+
+Use `composition-ungroup FILE buildA` to promote the contents and reconnect consumers. This removes the composition's sizing and timing. Expand and Collapse in the editor only change the canvas view.
 
 ## Blend and filter a layer
 
@@ -154,7 +156,7 @@ Use `inspect NODE-composite` for all 26 mode IDs. Filters take a layer at `sourc
 
 ## Graph schema 1
 
-The optional top-level `compositions` array defaults to empty. For example, `{"id":"buildA","name":"Build card A","members":["letterA","cardA"],"output":"cardA.layer"}` groups two instances. Each node or element can have one direct owner. A nested record adds `parentId` pointing to another composition. Its parent may publish its layer. Composition IDs are unique within the array. Nodes, links, clips and highlights stay flat. Fold state belongs to the editor session.
+The optional top-level `compositions` array defaults to empty. Each record shares its ID with a `NODE-composition` instance and stores direct `members`, exposed `inputs`, an inner `output`, local `settings` and an optional `parentId`. Older group records upgrade in memory on read and are saved on the next edit. All instances retain flat, unique IDs.
 
 - `runtime` pins builder and Three.js versions. Definitions resolve by exact `ref` and `version` after compatible upgrades. Reading a 1.0.0 composite, grain or noise mask fills only its new 1.1.0 controls in memory. A successful edit persists the upgraded graph. Defaults preserve Normal in linear light, full threshold softness, unit stretch and seven noise octaves. Restore a matching checkout for other unsupported versions.
 - `settings` stores width, height, fps and frame count. Valid indices run from zero through frames minus one. Time in seconds equals frame divided by fps.

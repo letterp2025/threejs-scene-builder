@@ -108,7 +108,7 @@ async fn scene(args: Vec<String>) -> Result<Value, String> {
                 "list" | "read" | "new" | "set" | "settings" | "playback" | "add" | "animate"
                 | "output" | "remove" | "unpack" | "connect" | "disconnect" | "snapshot" | "export"
                 | "suggest" | "highlight-create" | "highlight-update" | "highlight-remove"
-                | "composition-create" | "composition-update" | "composition-ungroup",
+                | "composition-settings" | "composition-output" | "composition-ungroup",
             ) => (),
             _ => return Err("Unsupported graph operation".to_owned()),
         }

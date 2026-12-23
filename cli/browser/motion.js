@@ -1,4 +1,4 @@
-import { numericRate, videoSample } from './time.js';
+import { numericRate, compositionClocks, scopedVideoSample } from './time.js';
 
 // The Library and CLI use the same numeric target requirements.
 export function targetIssue(motion, target) {
@@ -57,7 +57,7 @@ export function sample(base, props, mode, amount, channel, frame) {
   const strength = props[amount];
   // A progress of exactly 1 gives the same endpoint that validation checked.
   if (mode === 'linear' || mode === 'linear-hold') {
-    const progress = mode === 'linear-hold' ? Math.min(t, props.duration - 1) : t;
+    const progress = Math.min(t, props.duration - 1);
     return base + strength * (progress / Math.max(1, props.duration - 1));
   }
   const r = random(props.seed, Math.floor(t / props.interval), channel);
@@ -68,14 +68,16 @@ export function sample(base, props, mode, amount, channel, frame) {
 
 // Start from the same static values even when scrubbing backwards or skipping frames.
 export function atFrame(plan, frame) {
+  const clocks = compositionClocks(plan, frame);
   const operations = plan.operations.map(op => ({ ...op, props: { ...op.props } }));
   for (const { index, key, props, mode, amount, channel } of plan.tracks) {
-    const { start, end } = ownership(mode, props, plan.settings.frames);
-    if (frame < start || frame >= end) continue;
-    operations[index].props[key] = sample(plan.operations[index].props[key], props, mode, amount, channel, frame);
+    const clock = clocks.get(operations[index].scope);
+    const { start, end } = ownership(mode, props, clock.settings.frames);
+    if (clock.frame < start || clock.frame >= end) continue;
+    operations[index].props[key] = sample(plan.operations[index].props[key], props, mode, amount, channel, clock.frame);
     if (mode === 'reveal') operations[index].revealStyle = props;
   }
   for (const op of operations) if (op.implementation === 'videoSource')
-    op.sample = videoSample(op.props, frame, plan.settings.fps);
+    op.sample = scopedVideoSample(op.props, clocks.get(op.scope));
   return { ...plan, operations, frame, seconds: frame / numericRate(plan.settings.fps) };
 }

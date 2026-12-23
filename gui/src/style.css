@@ -119,33 +119,25 @@ label:has(.dip-presets) { flex-wrap:wrap }
 .highlight-actions { display:flex; justify-content:flex-end; gap:8px }
 #network .panel-toolbar { min-width:0; overflow-x:auto; scrollbar-width:thin; white-space:nowrap }
 #network .panel-toolbar > * { flex-shrink:0 }
-#compositionNew { color:#7fdfc3 }
-#compositionDialog { width:min(480px,calc(100vw - 32px)); max-height:85vh; border:1px solid #596675; border-radius:8px; background:#23272d; color:var(--ink); box-shadow:0 18px 60px #000a }
-#compositionDialog::backdrop { background:#0009 }
-#compositionForm { display:grid; gap:12px; margin:0; overflow-wrap:anywhere }
-#compositionForm > label { display:grid; grid-template-columns:100px minmax(0,1fr); margin:0 }
-#compositionForm > label :is(input,select) { width:100% }
-#compositionForm fieldset { min-width:0; border:1px solid #475360; border-radius:5px }
-#compositionMembers { display:grid; gap:3px; max-height:min(32vh,280px); overflow:auto }
-#compositionMembers label { padding:5px; margin:0; justify-content:flex-start; cursor:pointer; border-radius:4px }
-#compositionMembers label:has(input:checked) { background:#263d3a }
-#compositionMembers input { accent-color:#7fdfc3; width:15px; height:15px; flex:none }
-#compositionForm p:empty { display:none }
-#compositionError { color:#ffa088 }
-#compositionChanges { color:#7fdfc3 }
-#compositionForm p { margin:0 }
-#compositionUngroup { margin-right:auto }
+#compositionOpen { color:#7fdfc3 }
+#compositionScope { color:#7fdfc3; font-size:11px }
+.composition-settings { display:grid; gap:8px; margin:18px 0 }
+.composition-settings h4 { margin:0 0 2px; font-size:13px }
+.composition-settings > label { display:grid; grid-template-columns:minmax(112px,1fr) minmax(80px,1.2fr); gap:8px; margin:0 }
+.composition-settings input[type=number] { width:100% }
+.composition-settings input[type=checkbox] { accent-color:#7fdfc3; width:16px; height:16px }
+.composition-settings details { border-top:1px solid var(--line); padding-top:8px }
+.composition-settings details label { justify-content:space-between; margin-top:7px }
+.composition-settings > button { width:100%; color:#1d211f; background:#7fdfc3; border:0; font-weight:650 }
+.composition-settings > button:hover { background:#9ae9d2 }
 .composition-boundary { position:absolute; border:1px dashed #528f82; border-radius:10px; background:#63e6bb08; pointer-events:none }
 .composition-plug { position:absolute; z-index:4; display:grid; place-items:center; width:16px; height:16px; transform:translate(-50%,-50%); border:2px solid #7fdfc3; border-radius:4px; background:#20262d; color:#a2f0da; font-size:12px; font-weight:800; line-height:1; box-shadow:0 0 0 2px #20262d; pointer-events:auto; cursor:help }
 .composition-plug.input::after { content:'‹' }
 .composition-plug.output::after { content:'›' }
 .composition-plug.animation { border-color:#bda0ff; color:#d1c1ff }
-.composition-bar { position:absolute; display:flex; gap:2px; height:28px; pointer-events:auto }
-.composition-bar button { display:flex; align-items:center; gap:7px; padding:3px 8px; background:#203c37; color:#a2f0da; border:1px solid #418577; font-size:12px }
-.composition-bar button:first-child { flex:1 }
-.composition-bar button:hover:enabled { background:#31594f }
-.composition-bar strong { text-align:left; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; flex:1 }
-.composition-bar span:last-child { font-size:11px; font-variant-numeric:tabular-nums }
+.graph-card.composition { --kind:#7fdfc3; background:#20332f; border-color:#417b6f }
+.composition-toggle { position:absolute; z-index:3; pointer-events:auto; padding:3px 6px; width:82px; font-size:11px; background:#23463e; color:#a2f0da; border:1px solid #418577 }
+.composition-toggle:hover:enabled { background:#31594f }
 #graphNodes { z-index:1; pointer-events:none }
 .graph-port-marker { position:absolute; z-index:3; width:8px; height:8px; transform:translate(-50%,-50%); border:1px solid #14171b; border-radius:50%; background:#a9bacf; pointer-events:none }
 .graph-port-marker.animation-port { background:#bda0ff }
@@ -156,7 +148,6 @@ label:has(.dip-presets) { flex-wrap:wrap }
 .graph-card:hover { border-color:var(--kind); background:#303740; box-shadow:0 5px 15px #0008 }
 .graph-card[aria-pressed=true] { border-color:var(--kind); background:#343c45; box-shadow:0 0 0 2px color-mix(in srgb,var(--kind) 55%,transparent),0 5px 16px #0009 }
 .graph-card.is-related { border-color:var(--kind); box-shadow:0 0 0 2px color-mix(in srgb,var(--kind) 40%,transparent) }
-.graph-card.is-picked { outline:2px solid #7fdfc3; outline-offset:3px }
 .graph-card.is-dimmed { opacity:.3 }
 .graph-card.is-highlighted { border-color:#ffdc00; box-shadow:0 0 0 2px #ffdc00,0 5px 16px #0009 }
 .graph-card-top { min-height:17px; display:flex; align-items:center; justify-content:space-between; gap:6px }

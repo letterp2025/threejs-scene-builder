@@ -55,7 +55,8 @@
       <div class="strip">
         <h2>Scene graph</h2><span id="output"></span>
         <div class="panel-toolbar">
-          <button id="compositionNew" type="button" disabled>+ Composition</button>
+          <button id="compositionOpen" type="button" disabled>Open composition</button>
+          <span id="compositionScope" aria-live="polite"></span>
           <label class="highlight-label" for="highlightPicker">Highlights</label>
           <select id="highlightPicker" aria-label="Choose graph highlight"><option value="">None</option></select>
           <button id="highlightNew" title="Create a named graph highlight" disabled>New</button>
@@ -90,26 +91,6 @@
         <p id="graphEmpty" hidden>Choose an element or node from Library.</p>
       </div>
     </section>
-    <dialog id="compositionDialog" aria-labelledby="compositionTitle">
-      <form id="compositionForm">
-        <h2 id="compositionTitle">New composition</h2>
-        <label>Name <input id="compositionName" required maxlength="120" placeholder="Build card A"></label>
-        <label>Inside <select id="compositionParent"></select></label>
-        <fieldset>
-          <legend>Members</legend>
-          <div id="compositionMembers"></div>
-        </fieldset>
-        <label>Finished layer <select id="compositionOutput" required></select></label>
-        <p id="compositionInputs"></p>
-        <p id="compositionChanges" role="status"></p>
-        <p id="compositionError" role="alert"></p>
-        <div class="highlight-actions">
-          <button type="button" id="compositionUngroup">Ungroup</button>
-          <button type="button" id="compositionCancel">Cancel</button>
-          <button type="submit" class="primary" id="compositionSave">Create composition</button>
-        </div>
-      </form>
-    </dialog>
     <dialog id="highlightDialog" aria-labelledby="highlightDialogTitle">
       <form id="highlightForm">
         <h2 id="highlightDialogTitle">Graph highlight</h2>
