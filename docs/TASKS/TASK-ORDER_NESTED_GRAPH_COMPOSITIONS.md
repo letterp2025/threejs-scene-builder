@@ -1,93 +1,127 @@
-# Task Order: Editable Nested Graph Compositions
+# Task Order – Collapsible compositions on a flat scene graph
 
-- **Task ID:** THREEJS-GUI-009
-- **Status:** Planned
-- **Last updated:** 2026-12-23
+| Task ID | Status | Last updated |
+| --- | --- | --- |
+| THREEJS-GUI-009 | Plan finalized, ready for implementation | 2026-12-23 |
 
 ## Objective
 
-Let authors group a connected part of a scene graph into a named, editable composition. Show that composition as one card in its parent graph, with a clear way to enter and edit its internal graph. Its exposed output can connect to nodes outside the boundary, so an outer transform can affect the finished composition while an inner transform affects only its own child layer.
+Give authors a precomposition workflow on one canvas. Build a visual from ordinary editable nodes, choose the layer that finishes it, then treat that result as one layer anywhere downstream. **Composition** is the editor name for this group. Its final node stays visible as the handle for opening and closing it.
 
-Use **Composition** as the user-facing name. A composition is a graph container, not a new atomic rendering operation. Keep atomic operations as `NODE` entries and retain `ELM` for reusable library elements.
+Keep one flat processing graph. A top-level `compositions` array records membership, hierarchy and the chosen output. The wiring determines what renders. Folding changes only what the editor shows.
 
-## Current behavior and motivation
+## What the author sees
 
-- The Scene graph shows all graph nodes on one canvas. Named highlights explain selected entries and dim unrelated entries, but do not change graph structure.
-- The **Build card A** highlight in the current example covers `backplate`, `letterA`, and `cardA`. A composition would contain those entries and appear as one parent-graph card.
-- `ELM` definitions already bundle pinned child nodes and links, expose selected child properties, and publish one layer output. They are repository-owned reusable entries, support one level of composition, and can be unpacked into project nodes. The editor does not currently group selected project nodes into an editable container or let the author enter one.
-- Existing graph links are typed. An outer `NODE-transform` can already consume a layer output from an element. The required model should carry this same behavior across user-authored compositions.
+In **Build card A**, the letter can move across the backplate while the whole card independently scales or turns on its way into the transition.
+
+```text
+Open on the scene canvas
+
+  backplate (also feeds B and C) ───────────┐
+                                           ▼
+  letterA ──► moveLetter ───────────► [− Build card A · cardA] ──► moveCard ──► changeToB.from
+
+Collapsed on the same canvas
+
+  backplate (also feeds B and C) ───► [+ Build card A · cardA] ──► moveCard ──► changeToB.from
+```
+
+Here `cardA` is the existing `NODE-composite`. It combines the background and foreground. Its `cardA.layer` output is the finished picture. The composition name and toggle sit on that final card in both views. There is no extra rendering step or duplicate output card.
+
+| Edit | Visible effect |
+| --- | --- |
+| Animate `moveLetter` before `cardA.foreground` | Only the letter moves relative to the background. |
+| Animate `moveCard` after `cardA.layer` | The letter and background move together, including the letter's own motion. B and C keep their positions. |
+| Change the shared `backplate` itself | A, B and C all receive the edited source. |
+| Place the finished card over another image using an outer `NODE-composite` | Its foreground opacity controls the contribution of the entire card. |
 
 ## User workflow
 
-1. Select connected graph entries, or choose **Create composition from highlight** for a useful existing selection such as **Build card A**.
-2. Give the new composition a name. The editor replaces its members with one composition card in the parent graph while retaining their internal connections.
-3. Incoming and outgoing links that cross the new boundary appear as typed composition ports. Existing external links are rewired through those ports.
-4. Open the composition to see its child graph, edit child properties, and add or connect internal nodes using the existing graph workflow. A breadcrumb or equivalent control returns to the parent graph.
-5. Use the composition output in the parent graph. For example, connect it to `NODE-transform` to move the finished card, then connect that result to a transition.
-6. Ungroup the composition when the author wants its nodes back in the parent graph.
+1. Select connected entries or choose **Create composition from highlight**. Review the proposed members, shared inputs and final layer. Suggest the unique final layer when possible. Let the author choose when ambiguous.
+2. Name the composition and confirm. Keep the final card in view. Show its name, output node ID, member count and an accessible **Expand** or **Collapse** control.
+3. Expand inline. Show the ordinary editable cards and links with a visible group boundary. Select any member to inspect it. Add, remove, connect or animate members, including existing elements and smaller compositions. Keep the surrounding scene visible.
+4. Collapse. Hide internal cards and wires, retain incoming connections and the final output, and allow the author to connect that output just like any layer. Keep the same editing and rendering behavior in either view.
+5. Connect a transform, effect, composite or transition downstream. Reopen and edit the contents at any time. The downstream treatment continues to apply to the updated result.
+6. **Ungroup** removes the grouping and reveals the members with all authored edits intact. **Expand** simply opens the group for editing.
 
-## Data ownership
+## Data ownership and graph contract
 
-| Data or behavior | Owner and location |
-|---|---|
-| Project-authored composition membership, internal graph, ports, and stable child IDs | The owning project's `scene.graph.json` |
-| Reusable `NODE`, `ELM`, and `ANM` definitions and implementations | This repository's canonical `library/` and shared runtime |
-| Composition navigation, active parent path, and temporary view state | GUI session state |
-| Media, artwork, and other project assets | The owning video project, referenced by paths in its graph |
+The owning project's `scene.graph.json` is the only editable scene source. This fragment shows the added key after inserting the inner transform in the example above.
 
-Keep `scene.graph.json` as the editable scene source. Do not create a scene-specific JavaScript, HTML, or library file to hold a project-authored composition. A tested composition can be promoted separately to a canonical `ELM` when it is broadly reusable.
+```json
+{
+  "compositions": [
+    {
+      "id": "build-card-a",
+      "name": "Build card A",
+      "members": ["letterA", "moveLetter", "cardA"],
+      "output": "cardA.layer"
+    }
+  ]
+}
+```
+
+- **Project graph.** Keep instances in `nodes`, connections in `links`, clips and targets in `timeline`, lessons in `highlights` and the scene result in the root `output`. Accept an absent `compositions` as an empty list. Existing scenes need no migration.
+- **Composition.** Use a stable unique ID, a nonblank name, distinct direct member IDs and one real layer endpoint. For example, the outer link is still `{"from":"cardA.layer","to":"moveCard.source"}`. Creating a composition preserves the current scene output. **Use as output** explicitly sets the scene output to the real endpoint.
+- **Hierarchy.** An optional `parentId` on a composition names its enclosing composition. Omission means top level. Each node or element belongs directly to at most one group. Include descendants when determining the enclosing group's contents. A parent can use a child's published layer as its own output. Keep all IDs stable and all processing links flat.
+- **Animations.** Display clips with their targets. Derive their group from the target so a clip stays attached when membership changes. Keep the existing project frame clock and target IDs. An outer animation targets a compatible downstream node such as `moveCard`.
+- **Editor session.** Keep expansion, temporary highlight reveals, selection, pan and zoom per scene in memory. Open saved groups collapsed on a fresh load. Toggling a group must never dirty the file.
+- **Library and media.** This repository owns canonical `NODE`, `ELM` and `ANM` entries. Project compositions stay local. Assets stay with the video project. Reusable library elements retain their current expansion and unpack behavior.
 
 ## Requirements
 
-- Store project-authored compositions as nested graph data in the owning scene graph. Define stable instance IDs and reference paths for entries at every composition depth.
-- Provide explicit graph operations to group and ungroup entries. Grouping must preserve child definitions, properties, links, output selection, compatible animation targets, and current rendered behavior.
-- Allow grouping from a manual selection and from the active highlight's members. Using a highlight as the selection source must preserve or deliberately remap its lesson record and member references.
-- Represent every connection crossing a composition boundary with a typed input or output port. Preserve port types and connection direction. Support the layer output needed for image compositions and define how additional or multiple boundary outputs work.
-- Render the composition as one card in its parent graph. Provide a discoverable action to enter it and show its internal nodes and links. Child selection must continue to update the Inspector.
-- Preserve the distinction between transforms inside and outside a composition. An internal transform affects its child before the composition output; an external transform affects the completed output layer.
-- Allow a composition output to connect to current downstream nodes, including `NODE-transform`, `NODE-composite`, and `NODE-transition`.
-- Preserve existing graph validation and report missing ports, invalid nested references, unsupported connections, and composition cycles with the relevant composition and child IDs.
-- Keep all compositions on the project's existing frame clock in this task. Decide where animation clips targeting nested children are serialized and how targets are scoped, then preserve their existing evaluation and timing. Do not introduce a separate composition frame rate or local time editor here.
-- Keep node cards, internal properties, and graph connections editable after save and reopen. Preserve legacy graphs that contain no compositions.
-- Keep composition structure, validation, CLI behavior, and GUI editing aligned. Document the graph JSON contract and command support if grouping is exposed through the CLI.
+### Preserve the finished layer
+
+- Allow any supported combination of nodes, elements, typed links and compatible animation inside the group. Choose a layer produced by a member as the final output. Allow unfinished branches while editing under the existing draft rules. Use explicit compositing nodes to combine branches. Preserve the output's existing alpha, dimensions, edge behavior and timing.
+- Evaluate the flat graph once through the existing pipeline. For each frame, upstream work produces the chosen layer and downstream operations consume it. Outer settings affect that result without rewriting inner properties or animation values. Two branches can consume the same result and apply independent effects.
+- When changing the final node, show which external consumers will follow it. On confirmation, update the group endpoint, affected enclosing outputs, outgoing links and any scene output using the replaced result together. Keep internal connections intact. Reject an invalid edit before writing.
+
+### Handle shared sources and connections
+
+- Derive inputs from links entering the group. Each displayed port maps to the exact typed destination inside, including the destination instance and port when names repeat. Offer compatible free member inputs when connecting to a collapsed card, including after a disconnect. Keep one writer per input. Show every consumer of the published layer.
+- For the first release, allow one published layer with any number of consumers. Keep a source used outside the selection upstream as a shared input when its output differs from the finished layer. Preview this adjustment before creation. If other internal results must also leave the group, identify the conflicting links and let the author revise the selection. Never silently drop, copy or reroute a shared source.
+- In the A/B/C scene, the original highlight includes `backplate`, `letterA` and `cardA`. Propose `letterA` and `cardA` as members and retain `backplate.layer → cardA.background` as an incoming link. B and C keep both of their original background connections. A private backplate can be included when it only feeds A.
+- Grouping, folding and ungrouping preserve all real links, IDs, properties, timeline targets, highlights and the selected scene output. Ungrouping a parent promotes its direct members and child groups one level. Validate membership edits, removal and element unpacking through the same rules. If removing the final node would break the group, offer output replacement or ungrouping first.
+- Reject unknown or duplicate members, conflicting ownership, missing parents, hierarchy cycles, invalid outputs, incompatible connections and processing cycles. Report the affected composition and instance IDs with the offending endpoint where relevant. Leave the last valid graph intact on failure.
+
+### Keep editing predictable
+
+- Draw cards, port markers, wires and hit targets from the same visible graph. When groups share a final card, show a separate named toggle for each visible level. Collapsing a parent preserves its children's expansion choices. Anchor the view on the final card during a toggle and retain pan, zoom and Fit.
+- Selecting the final card inspects its real node. Keep group actions distinct from node selection. If folding hides the selection, move selection and Inspector to the visible final card.
+- Highlights remain independent teaching records and may overlap. Creating a group from one leaves the lesson intact. Focusing a lesson temporarily reveals hidden members and their relevant connections. Restore the previous fold state when focus ends. **Show full graph** keeps the lesson visible in context.
+- Use shared validation and edit operations for CLI and GUI. Support listing, creating, renaming, updating membership or output, and ungrouping compositions. Register GUI commands in the desktop bridge. Preserve metadata across existing read, edit, save, validate, preview and export paths.
 
 ## Boundaries
 
-- Do not implement this as a new atomic `NODE` with a renderer-only shortcut.
-- Keep named highlights as teaching and focus metadata. They can provide a selection when creating a composition, but activating a highlight alone does not create or collapse a container.
-- Do not move project-authored compositions into the repository's shared `library/elements/` folder. Promote reusable designs to canonical `ELM` entries only through a separate explicit curation step.
-- Do not add independent nested timelines, local frame rates, or a general keyframe editor.
-- Do not add painting tools, editable Krita documents, frame-by-frame animation, audio, video track editing, or media import changes.
-- Do not add saved canvas coordinates or require manual node positioning. Keep graph layout derived from nested structure.
-- Do not change output pixels for existing graphs or require scene-specific source code.
+Keep this release on one canvas and one scene clock. Defer separate child documents, local timelines, independent frame rates, multiple published outputs, reusable composition instances, exposed child property overrides and new rendering or alpha semantics. Painting, media import changes, manual node positioning and library promotion are separate work.
 
 ## Implementation phases
 
-1. **Composition contract.** Define the nested `scene.graph.json` shape, stable scoped IDs, typed boundary ports, output selection, and compatibility behavior. Settle how grouping and ungrouping update highlights and how animation clips target nested children. Confirm how the project-local container relates to shared `ELM` definitions.
-2. **Graph operations and evaluation.** Add group, ungroup, nested validation, and recursive evaluation. Preserve external links and output references when a selection becomes one composition. Reject invalid boundaries and cycles before writing the graph.
-3. **Nested editor navigation.** Show composition cards in the parent graph, support entering and returning from a composition, and keep selection, Inspector editing, graph focus, and editor state coherent at each depth.
-4. **Composition boundary behavior.** Verify inner transforms and properties affect child content before the output is formed. Verify outer nodes and animations can operate on the exposed composition result without changing the child graph.
-5. **Regression and documentation.** Exercise group and ungroup round trips, nested compositions, transition sequences, existing elements, animation targets, saved highlights, old graphs, CLI and GUI editing, and output parity. Document the supported nesting and port rules.
+| Phase | Deliverable | Difficulty out of 5 |
+| --- | --- | --- |
+| 1. Graph format | Accept optional metadata, validate membership, hierarchy, outputs and crossing links, and preserve old scenes. | 3 |
+| 2. Editing operations | Implement shared selection analysis, group edits, safe output replacement, ungrouping, CLI commands and desktop bridge support. | 4 |
+| 3. Canvas | Fold and expand inline, map visible ports to real endpoints and keep nested layout, selection, Inspector and highlights consistent. | 4 |
+| 4. Whole-layer behavior | Verify inner and outer animation, shared inputs, multiple consumers and transitions through the existing evaluator. | 3 |
+| 5. Compatibility and guidance | Check round trips, old scenes and preview/export parity. Document the JSON, CLI and editor workflow with the A/B/C example. | 3 |
 
 ## Acceptance checks
 
-- Grouping the `backplate`, `letterA`, and `cardA` entries from **Build card A** produces one composition card in the parent graph and preserves the composed image.
-- Entering that composition shows its editable internal graph. The author can inspect and change its child nodes, then return to the parent graph.
-- An internal transform changes its child before composition. A `NODE-transform` connected outside changes the complete composition output.
-- Composition outputs can connect to the existing transition chain, allowing composed cards to serve as the A, B, or C visual states.
-- Every connection crossing the composition boundary is represented by a valid typed port. Grouping and ungrouping preserve links, output, properties, and compatible animation behavior.
-- Creating a composition from an active highlight follows the documented membership update rule and leaves other highlights valid.
-- Nested compositions validate and render deterministically. Invalid child references and cycles fail with actionable context.
-- Existing `ELM` entries remain reusable library definitions and retain their add, inspect, and unpack behavior.
-- Saving and reopening preserves composition contents, navigation targets, and graph evaluation. Existing graphs without compositions still load and render with matching output.
-- Project compositions remain in `scene.graph.json`, and assets remain with their owning project.
+- [ ] Create A, B and C from their lessons. All three can collapse independently around one shared backplate. A group with entirely private inputs collapses to its final card alone.
+- [ ] Compare frames before grouping, open, collapsed, after reopening and after ungrouping, including frames during both transitions. With identical processing links and values, preview and export match the original at each frame.
+- [ ] Use a visibly patterned background. Animate the letter independently, then scale or rotate the whole card. Verify both motions together, the other two cards and a second consumer of the original result. Disable the outer treatment by reconnecting the original layer and confirm the inner motion remains.
+- [ ] Add an effect inside an open group and make it the final output. Existing external consumers follow it. After save and reopen, the effect, connections and animations remain editable.
+- [ ] Connect and disconnect a collapsed input. Expand and verify the exact real port and wire. Exercise nested groups, shared final cards, Inspector selection, highlight stepping, Fit, pan and zoom.
+- [ ] Reject invalid membership, cycles, extra exits and missing ports with actionable errors and no partial writes. Check removal, element unpacking and ungrouping inside a parent.
+- [ ] Load a legacy graph, edit through both CLI and desktop, and reopen. Verify existing elements, highlights, target IDs, output selection and rendering. Confirm that toggling alone leaves the project file untouched.
 
 ## Related documents
 
-- [Named graph highlights and pattern guidance](TASK-ORDER_HIGHLIGHT.md)
-- [Scene graph node visuals](TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md)
-- [Graph canvas unbounded panning](TASK-ORDER_GRAPH_CANVAS_UNBOUNDED_PANNING.md)
+- [CLI and graph format](../../cli/README.md)
+- [Node capabilities](../NODE_CAPABILITIES.md)
 - [Reusable elements](../../library/elements/README.md)
 - [Reusable animations](../../library/animations/README.md)
-- [Node capabilities](../NODE_CAPABILITIES.md)
-- [CLI and graph format](../../cli/README.md)
+- [Named graph highlights and pattern guidance](TASK-ORDER_HIGHLIGHT.md)
+- [Graph canvas panning and highlight focus](TASK-ORDER_GRAPH_CANVAS_PANNING_AND_HIGHLIGHT_FOCUS.md)
+- [Graph canvas unbounded panning](TASK-ORDER_GRAPH_CANVAS_UNBOUNDED_PANNING.md)
+- [Scene graph node visuals](TASK-ORDER_SCENE_GRAPH_NODE_VISUALS.md)
