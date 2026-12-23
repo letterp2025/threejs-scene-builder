@@ -263,9 +263,53 @@ function edgeKey(edge) {
   return `${edge.animation ? 'animation' : 'data'}|${edge.from}|${edge.to}`;
 }
 
-function addEdges(links, positions) {
+function bezierAt(start, end, bend, progress) {
+  const inverse = 1 - progress;
+  return {
+    x: inverse ** 3 * start.x + 3 * inverse ** 2 * progress * (start.x + bend) +
+      3 * inverse * progress ** 2 * (end.x - bend) + progress ** 3 * end.x,
+    y: inverse ** 3 * start.y + 3 * inverse ** 2 * progress * start.y +
+      3 * inverse * progress ** 2 * end.y + progress ** 3 * end.y,
+  };
+}
+
+function bezierProgressAtX(start, end, bend, x) {
+  let low = 0;
+  let high = 1;
+  const increasing = end.x >= start.x;
+  for (let step = 0; step < 36; step++) {
+    const middle = (low + high) / 2;
+    const point = bezierAt(start, end, bend, middle);
+    if ((point.x < x) === increasing) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
+}
+
+function addCompositionPlugs(edge, start, end, bend, crossings, boundaryElements) {
+  for (const { boundary, port } of crossings) {
+    const element = boundaryElements.get(boundary.group.id);
+    const x = boundary.left + (port.side === 'right' ? boundary.width : 0);
+    const progress = bezierProgressAtX(start, end, bend, x);
+    const point = bezierAt(start, end, bend, progress);
+    const plug = el('span', null, `composition-plug ${port.direction} ${edge.animation ? 'animation' : 'data'}`);
+    plug.style.left = `${x - boundary.left}px`;
+    plug.style.top = `${point.y - boundary.top}px`;
+    plug.title = `${port.direction === 'input' ? 'Composition input' : 'Composition output'} · ${port.endpoint}\n${edge.from} → ${edge.to}`;
+    plug.setAttribute('role', 'img');
+    plug.setAttribute('aria-label', plug.title.replace('\n', '. '));
+    element?.append(plug);
+  }
+}
+
+function addEdges(links, positions, boundaries, boundaryElements) {
   const outgoing = new Map();
   const incoming = new Map();
+  const crossings = new Map();
+  for (const boundary of boundaries) for (const port of boundary.ports ?? []) {
+    if (!crossings.has(port.edge)) crossings.set(port.edge, []);
+    crossings.get(port.edge).push({ boundary, port });
+  }
   for (const edge of links) {
     const { sourceId, destinationId } = edge;
     if (!outgoing.has(sourceId)) outgoing.set(sourceId, []);
@@ -310,6 +354,7 @@ function addEdges(links, positions) {
       }
     });
     edgeLayer.append(path);
+    addCompositionPlugs(edge, start, end, bend, crossings.get(edge) ?? [], boundaryElements);
     addPortMarker(start, `${type}-port`);
     addPortMarker(end, `${type}-port`);
   }
@@ -402,11 +447,13 @@ function renderGraph(state, select) {
   }
   edgeLayer.append(defs);
 
+  const boundaryElements = new Map();
   for (const { group, left, top, width, height } of layout.boundaries) {
     const boundary = el('div', null, 'composition-boundary');
     boundary.dataset.composition = group.id;
     Object.assign(boundary.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
     nodeLayer.append(boundary);
+    boundaryElements.set(group.id, boundary);
   }
   const allItems = [...state.graph.nodes, ...state.graph.timeline];
   for (const item of allItems) {
@@ -420,7 +467,7 @@ function renderGraph(state, select) {
     nodeLayer.append(card);
     addGroupControls(position, layout.bars.get(item.id));
   }
-  addEdges(layout.links, layout.positions);
+  addEdges(layout.links, layout.positions, layout.boundaries, boundaryElements);
   if (active) for (const edge of edgeLayer.querySelectorAll('.graph-edge')) {
     const [, source, destination] = edge.dataset.edgeKey.split('|');
     const sourceId = source.split('.')[0];
@@ -532,7 +579,7 @@ export function initGraph(onFocus) {
   }, { passive: false });
   let pan = null;
   viewport.addEventListener('pointerdown', event => {
-    if (!graphState?.graph || event.button !== 0 || event.target.closest?.('button, input, select, textarea, .graph-card, .graph-edge')) return;
+    if (!graphState?.graph || event.button !== 0 || event.target.closest?.('button, input, select, textarea, .graph-card, .graph-edge, .composition-plug')) return;
     pan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
       cameraX, cameraY, moved: false };
     viewport.setPointerCapture(event.pointerId);

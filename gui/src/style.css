@@ -136,6 +136,10 @@ label:has(.dip-presets) { flex-wrap:wrap }
 #compositionForm p { margin:0 }
 #compositionUngroup { margin-right:auto }
 .composition-boundary { position:absolute; border:1px dashed #528f82; border-radius:10px; background:#63e6bb08; pointer-events:none }
+.composition-plug { position:absolute; z-index:4; display:grid; place-items:center; width:16px; height:16px; transform:translate(-50%,-50%); border:2px solid #7fdfc3; border-radius:4px; background:#20262d; color:#a2f0da; font-size:12px; font-weight:800; line-height:1; box-shadow:0 0 0 2px #20262d; pointer-events:auto; cursor:help }
+.composition-plug.input::after { content:'‹' }
+.composition-plug.output::after { content:'›' }
+.composition-plug.animation { border-color:#bda0ff; color:#d1c1ff }
 .composition-bar { position:absolute; display:flex; gap:2px; height:28px; pointer-events:auto }
 .composition-bar button { display:flex; align-items:center; gap:7px; padding:3px 8px; background:#203c37; color:#a2f0da; border:1px solid #418577; font-size:12px }
 .composition-bar button:first-child { flex:1 }

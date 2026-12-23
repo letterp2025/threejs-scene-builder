@@ -108,5 +108,21 @@ export function compositionLayout(graph, expanded, highlight, focusOnly) {
   }
   const root = layout([...bars.keys()], 0);
   root.place(0, 0);
+  for (const boundary of boundaries) {
+    boundary.ports = [];
+    for (const edge of links) {
+      const sourcePath = scopes.get(instance(edge.from)) ?? [];
+      const destinationPath = scopes.get(instance(edge.to)) ?? [];
+      const sourceInside = sourcePath.some(candidate => candidate.id === boundary.group.id);
+      const destinationInside = destinationPath.some(candidate => candidate.id === boundary.group.id);
+      if (sourceInside === destinationInside) continue;
+      boundary.ports.push({
+        edge,
+        side: destinationInside ? 'left' : 'right',
+        direction: destinationInside ? 'input' : 'output',
+        endpoint: destinationInside ? edge.to : edge.from,
+      });
+    }
+  }
   return { width: root.width, height: root.height, positions, boundaries, bars, visible, links };
 }
