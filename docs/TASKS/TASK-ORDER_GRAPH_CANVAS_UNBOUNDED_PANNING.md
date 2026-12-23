@@ -81,6 +81,13 @@ Pan and zoom must not write camera coordinates, node positions, or viewport boun
 - Updated the [desktop editor guide](../../gui/README.md) to describe free two-axis panning.
 - Regression verification: `node --test tests/editor.test.js` passed 16/16 tests.
 
+## Deferred review follow-ups
+
+The following concerns came up during post-implementation review. They have not been reproduced as defects and are deferred for a later review.
+
+- **Zoom during an active pan.** Check whether changing zoom while the primary pointer is held can make the next pan movement jump because the pan gesture retains its starting camera position.
+- **Keyboard focus on offscreen graph cards.** Check whether moving keyboard focus to an offscreen card causes unexpected programmatic scrolling inside the graph viewport.
+
 ## Related documents
 
 - [Graph Canvas Panning and Highlight Focus](TASK-ORDER_GRAPH_CANVAS_PANNING_AND_HIGHLIGHT_FOCUS.md)
