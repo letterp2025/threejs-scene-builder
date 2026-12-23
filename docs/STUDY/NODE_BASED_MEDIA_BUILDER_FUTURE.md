@@ -1,6 +1,8 @@
 # A Node-Based Media Builder with a CLI
 
-**Study date:** 2026-12-22
+**Study started:** 2026-12-22
+
+**Last updated:** 2026-12-23
 
 **Status:** Exploratory. This records a product direction and questions for later design work.
 
@@ -138,6 +140,26 @@ Animation already has a timeline and reusable animation entries. As the app grow
 The CLI can make the system useful for repeatable production and automation. It should eventually be able to create, inspect, validate, modify and render the same project model the editor uses. A graph or timeline edit made in the CLI should appear in the app, and an app save should remain understandable to CLI workflows.
 
 As the project expands, the CLI could support batch rendering, repeatable media preparation, preset application, validation, frame or audio-range rendering, and scripted project assembly. These are possible capabilities for later study. Their common foundation is a versioned project format, a shared validation model and reusable rendering code.
+
+### Frame rendering and video encoding are different steps
+
+For an export, **rendering a frame** means producing the image for one project frame. The runtime evaluates the graph for that frame, resolves its source pictures, and asks Three.js/WebGL to draw the result. This repeats for every requested output frame.
+
+The video export then sends each rendered PNG to FFmpeg. FFmpeg encodes the pictures as H.264 and muxes them into an MP4. Encoding runs while frames are being produced, so the frame loop and encoder overlap. The CLI's `outputWrite` metric measures handing a PNG to the encoder pipe; it is not the full H.264 encode time. `encodeAndVerify` measures draining the encoder, finishing the MP4 and checking its metadata after the final frame.
+
+This distinction matters when diagnosing a slow export:
+
+| Step | What it measures | CLI performance field |
+| --- | --- | --- |
+| Graph evaluation | Build the operations and values needed for the requested frame | `graphEvaluation` |
+| Source decode | Resolve the source pictures used by the graph | `sourceDecode` |
+| Frame rendering | Draw the operations into the final frame with WebGL | `webglRender` |
+| Encoder handoff | Write the rendered PNG to FFmpeg's input pipe | `outputWrite` |
+| Encode and verify | Finish H.264 encoding, mux the MP4 and validate the result | `encodeAndVerify` |
+
+An export study on the five-minute documentary reconstruction used 1280 x 720 at 30 fps (9,000 frames). It was stopped after 523 frames. Media indexing took 77.3 seconds; the measured frame loop took 188.1 seconds and averaged 2.78 frames per second. Inside that loop, graph evaluation took 22.5 seconds, source decoding 6.0 seconds, WebGL frame rendering 159.2 seconds, and encoder handoff 0.27 seconds. WebGL frame rendering was the largest measured cost. The final encode-and-verify phase did not run, so its total cost is still unknown. At the observed frame rate, the full export was estimated at roughly 55 minutes, with finalization potentially adding time.
+
+The CLI wrote the sample's checkpointed measurements to `documentary-first-five-minutes.mp4.performance.json` beside the documentary project's render output. Project render files remain with that project; this repository study records the findings, not the generated media.
 
 ## Design questions to study next
 
