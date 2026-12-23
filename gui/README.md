@@ -7,7 +7,7 @@ Run `npm run app` from the checkout, or open a project with `npm run app -- samp
 - **File** opens the scene menu. Choose **New scene** for a blank graph, **New grain scene** for a grain layer, or **Open scene** for an existing graph. Use a fresh filename when creating a scene.
 - **Preview** shows the image with playback and clip lanes directly underneath.
 - **Scene graph** shows nodes, elements and animations. Solid arrows carry data. A dashed arrow points from an animation to its target.
-- **Highlights** in the Scene graph toolbar lists saved teaching steps in order. Select a name, or use **Previous** and **Next**, to show and zoom into only that step's cards and their internal connections. Select **Show full graph** to reveal all cards while keeping the lesson selected, then select **Focus highlight** to return to its members. Choosing **None** clears the focus. Drag empty graph canvas to pan around. Dragging cards does not move them. A yellow underline on the picker indicates that the graph has saved highlights. **New**, **Edit**, and **Remove** manage the steps; choose member cards and clips in the editor form.
+- **Highlights** in the Scene graph toolbar lists saved teaching steps in order. Select a name, or use **Previous** and **Next**, to show and zoom into only that step's cards and their internal connections. Select **Show full graph** to reveal all cards while keeping the lesson selected, then select **Focus highlight** to return to its members. Choosing **None** clears the focus. Drag empty graph canvas to pan freely in any direction, including into space before the graph layout starts. Dragging cards does not move them. A yellow underline on the picker indicates that the graph has saved highlights. **New**, **Edit**, and **Remove** manage the steps; choose member cards and clips in the editor form.
 - The right sidebar holds **Inspector**, **Library** and **Project**. Use the arrow keys to switch tabs when a tab has focus.
 
 ### Arrange your workspace
@@ -38,7 +38,7 @@ The Inspector groups optional fields under **Advanced** and **Expert**. Select *
 Use **Play** to start from the current frame and **Pause** to stop there. Drag the slider or use its arrow keys for individual frames. Playback stops at the last frame. Play again to restart. For a still, pause and use **File → Export PNG**. A native save dialog opens in the folder containing the scene graph and suggests a frame-specific PNG name. Confirm the location to save the current frame at the project dimensions, regardless of preview zoom. Cancel to return without exporting. Use the [CLI](../cli/README.md) for a numbered sequence.
 
 - Wheel over the image to zoom from Fit to 800%. Drag to pan. Preview **Focus** keeps the timeline with the image.
-- Wheel over the graph to zoom and drag empty graph canvas to pan. With its canvas focused, use `+`, `-` and `0` for zoom and Fit. Graph **Focus** pauses playback.
+- Wheel over the graph to zoom around the pointer and drag empty graph canvas to pan freely in any direction. With its canvas focused, use `+`, `-` and `0` for zoom and Fit. Graph **Focus** pauses playback.
 - Use **Restore** or Escape to exit either focus mode. The File menu remains available.
 
 The CLI validates the graph and prepares one playback plan per revision. The editor uses the shared WebGL 2 renderer and timeline sampling code. Playback follows the project clock and may skip display frames when rendering is slow. Scrubbing and export target individual frames.

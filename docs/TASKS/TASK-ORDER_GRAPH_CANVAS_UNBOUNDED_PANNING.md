@@ -1,7 +1,7 @@
 # Task Order: Graph Canvas Unbounded Panning
 
 - **Task ID:** THREEJS-GUI-008
-- **Status:** Planned
+- **Status:** Implemented
 - **Last updated:** 2026-12-23
 
 ## Objective
@@ -72,6 +72,14 @@ Pan and zoom must not write camera coordinates, node positions, or viewport boun
 - Selecting a highlight, showing the full graph, and using **Fit** frame the expected content in the new camera model and remain repeatable after free panning.
 - Resize and editor viewport restoration do not snap a freely panned camera back to the top-left.
 - Panning and zooming do not modify `scene.graph.json`, graph content, animation timing, or output pixels.
+
+## Implementation result
+
+- Replaced scroll-bounded movement with a graph-local world camera whose X/Y origin moves freely through negative and positive coordinates.
+- The graph follows the pointer in all directions. The dot grid tracks the camera without exposing a surface edge, and pointer-wheel zoom preserves the world point under the pointer.
+- Fit, highlight focus, full-graph view, resize restoration, and card interactions use the same camera transform. Cards and graph JSON remain unchanged by navigation.
+- Updated the [desktop editor guide](../../gui/README.md) to describe free two-axis panning.
+- Regression verification: `node --test tests/editor.test.js` passed 16/16 tests.
 
 ## Related documents
 

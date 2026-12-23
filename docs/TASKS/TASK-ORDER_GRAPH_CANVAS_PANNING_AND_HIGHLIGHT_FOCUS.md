@@ -2,7 +2,7 @@
 
 - **Task ID:** THREEJS-GUI-007
 - **Status:** Implemented
-- **Last updated:** 2026-12-22
+- **Last updated:** 2026-12-23
 
 ## Objective
 
@@ -39,7 +39,7 @@ If a highlight has one member, frame that entry clearly. If it has multiple memb
 ## Requirements
 
 - Support panning by dragging empty canvas/background space with the primary pointer.
-- Keep pointer-to-canvas movement consistent at every zoom level. Keep the viewport within its existing graph canvas bounds and avoid accidental text selection while dragging.
+- Keep pointer-to-canvas movement consistent at every zoom level and avoid accidental text selection while dragging. Free camera travel beyond graph layout bounds is specified in [Graph Canvas Unbounded Panning](TASK-ORDER_GRAPH_CANVAS_UNBOUNDED_PANNING.md).
 - Dragging a node card or its controls must not pan the canvas or move the node. Node movement remains unsupported.
 - Preserve existing zoom controls, fit behavior, graph selection, connection interaction, and inspector editing.
 - Selecting a saved highlight defaults to **highlight focus**. Hide graph entries that are not members of the selected highlight and display the selected members and their internal data links and animation-target links where applicable.
@@ -88,7 +88,7 @@ If a highlight has one member, frame that entry clearly. If it has multiple memb
 
 ## Implementation result
 
-- The graph canvas pans when the user drags empty space. Pointer movement scrolls the graph viewport, while cards and graph connections keep their existing selection behavior.
+- The initial graph canvas panned by scrolling a finite viewport surface. [Graph Canvas Unbounded Panning](TASK-ORDER_GRAPH_CANVAS_UNBOUNDED_PANNING.md) replaces that implementation with a free world camera; cards and graph connections keep their existing selection behavior.
 - Selecting a highlight hides unrelated cards and connections and fits the selected members in the graph viewport. Selecting another highlight repeats this focus behavior.
 - **Show full graph** reveals the complete graph and fits it while keeping the current lesson active. **Focus highlight** returns to the selected members. **None** restores the regular graph view.
 - Pan position, zoom, and the current focus mode remain editor state and are not written into `scene.graph.json`.

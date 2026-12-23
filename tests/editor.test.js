@@ -199,36 +199,144 @@ test('switching connected highlights refits cards and keeps the Inspector and li
   assert.deepEqual(errors, []);
 });
 
-test('graph canvas pans at different zooms with the guide hidden and cards stay fixed', async t => {
+test('graph canvas pans across all world edges and cards stay fixed', async t => {
   const { page, file, click, command, errors } = await editor(t);
   const original = readFileSync('sample-project/orange-grain/scene.graph.json');
   writeFileSync(file, original);
   await command('open');
   const graph = page.locator('#graph');
   const card = page.locator('[data-node-id="orange"]');
-  const scroll = () => graph.evaluate(el => [el.scrollLeft, el.scrollTop]);
-  const drag = async (x, y) => {
+  const camera = () => graph.locator('#graphCanvas').evaluate(el => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    return { x: -matrix.e / matrix.a, y: -matrix.f / matrix.a,
+      tx: matrix.e, ty: matrix.f, zoom: matrix.a,
+      width: Number.parseFloat(el.style.width), height: Number.parseFloat(el.style.height) };
+  });
+  const emptyPoint = async (dx = 0, dy = 0) => graph.evaluate((el, delta) => {
+    const bounds = el.getBoundingClientRect();
+    const minX = bounds.left + (delta.dx < 0 ? -delta.dx + 8 : 8);
+    const maxX = bounds.right - (delta.dx > 0 ? delta.dx + 8 : 8);
+    const minY = bounds.top + (delta.dy < 0 ? -delta.dy + 8 : 8);
+    const maxY = bounds.bottom - (delta.dy > 0 ? delta.dy + 8 : 8);
+    for (let y = minY + 12; y < maxY - 12; y += 28) {
+      for (let x = minX + 12; x < maxX - 12; x += 32) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && el.contains(hit) && !hit.closest('button, input, select, textarea, .graph-card, .graph-edge')) {
+          return { x, y };
+        }
+      }
+    }
+    throw new Error('No empty graph canvas point is available for panning');
+  }, { dx, dy });
+  const drag = async (dx, dy) => {
+    const { x, y } = await emptyPoint(dx, dy);
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x - 24, y - 20, { steps: 4 });
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
     await page.mouse.up();
   };
   assert.equal(await page.isVisible('#highlightGuide'), false);
   const box = await graph.boundingBox();
   assert.ok(box.height > 0, 'the canvas must still have room when the guide is hidden');
-  await click('#graphZoomIn');
-  for (let i = 0; i < 2; i++) {
-    await click('#graphZoomIn');
-    await graph.evaluate(el => el.scrollTo(0, 0));
-    // Begin in the empty left margin, then drag beyond the viewport.
-    await drag(box.x + 6, box.y + 80);
-    assert.deepEqual(await scroll(), [24, 20]);
-    const before = await card.boundingBox();
-    await drag(before.x + before.width / 2, before.y + before.height / 2);
-    assert.deepEqual(await scroll(), [24, 20]);
-    assert.deepEqual(await card.boundingBox(), before);
+  for (const [dx, dy] of [[32, 0], [-32, 0], [0, 28], [0, -28]]) {
+    const before = await camera();
+    await drag(dx, dy);
+    const after = await camera();
+    assert.ok(Math.abs(after.tx - before.tx - dx) < 1, `horizontal canvas movement should follow pointer delta ${dx}`);
+    assert.ok(Math.abs(after.ty - before.ty - dy) < 1, `vertical canvas movement should follow pointer delta ${dy}`);
   }
+
+  for (let index = 0; index < 7; index++) await drag(-220, -160);
+  const afterRightBottom = await camera();
+  assert.ok(afterRightBottom.x > afterRightBottom.width, 'the camera should travel beyond the graph on the right');
+  assert.ok(afterRightBottom.y > afterRightBottom.height, 'the camera should travel beyond the graph at the bottom');
+  for (let index = 0; index < 14; index++) await drag(220, 160);
+  const beforeLeftTop = await camera();
+  assert.ok(beforeLeftTop.x < 0, 'the camera should travel through negative X');
+  assert.ok(beforeLeftTop.y < 0, 'the camera should travel through negative Y');
+
+  await click('#graphFit');
+  const beforeCardDrag = await camera();
+  const beforeCard = await card.boundingBox();
+  await page.mouse.move(beforeCard.x + beforeCard.width / 2, beforeCard.y + beforeCard.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(beforeCard.x + beforeCard.width / 2 + 30, beforeCard.y + beforeCard.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+  assert.deepEqual(await camera(), beforeCardDrag);
+  assert.deepEqual(await card.boundingBox(), beforeCard);
   assert.deepEqual(readFileSync(file), original);
+  assert.deepEqual(errors, []);
+});
+
+test('graph wheel zoom keeps the world point under the pointer and resize preserves camera center', async t => {
+  const { page, file, click, command, errors } = await editor(t);
+  writeFileSync(file, readFileSync('sample-project/orange-grain/scene.graph.json'));
+  await command('open');
+  const graph = page.locator('#graph');
+  const readCamera = () => graph.locator('#graphCanvas').evaluate(el => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    return { x: -matrix.e / matrix.a, y: -matrix.f / matrix.a,
+      tx: matrix.e, ty: matrix.f, zoom: matrix.a };
+  });
+  const bounds = await graph.boundingBox();
+  const pointer = { x: bounds.x + bounds.width * 0.67, y: bounds.y + bounds.height * 0.36 };
+  const beforeZoom = await readCamera();
+  const worldUnderPointer = {
+    x: (pointer.x - bounds.x - beforeZoom.tx) / beforeZoom.zoom,
+    y: (pointer.y - bounds.y - beforeZoom.ty) / beforeZoom.zoom,
+  };
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.mouse.wheel(0, -180);
+  const afterZoom = await readCamera();
+  assert.ok(afterZoom.zoom > beforeZoom.zoom);
+  assert.ok(Math.abs((pointer.x - bounds.x - afterZoom.tx) / afterZoom.zoom - worldUnderPointer.x) < 0.5);
+  assert.ok(Math.abs((pointer.y - bounds.y - afterZoom.ty) / afterZoom.zoom - worldUnderPointer.y) < 0.5);
+
+  const panStart = await graph.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    for (let y = bounds.top + 16; y < bounds.bottom - 16; y += 24) {
+      for (let x = bounds.left + 16; x < bounds.right - 16; x += 28) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && el.contains(hit) && !hit.closest('button, input, select, textarea, .graph-card, .graph-edge')) return { x, y };
+      }
+    }
+    throw new Error('No empty graph canvas point is available for panning');
+  });
+  const beforePan = await readCamera();
+  await page.mouse.move(panStart.x, panStart.y);
+  await page.mouse.down();
+  await page.mouse.move(panStart.x + 36, panStart.y - 20, { steps: 4 });
+  await page.mouse.up();
+  const afterPan = await readCamera();
+  assert.ok(Math.abs(afterPan.tx - beforePan.tx - 36) < 1);
+  assert.ok(Math.abs(afterPan.ty - beforePan.ty + 20) < 1);
+
+  const cameraCenter = () => graph.evaluate(el => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('#graphCanvas')).transform);
+    return { x: (el.clientWidth / 2 - matrix.e) / matrix.a,
+      y: (el.clientHeight / 2 - matrix.f) / matrix.a };
+  });
+  const beforeResize = await cameraCenter();
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.waitForFunction((center) => {
+    const graph = document.querySelector('#graph');
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('#graphCanvas')).transform);
+    const current = { x: (graph.clientWidth / 2 - matrix.e) / matrix.a,
+      y: (graph.clientHeight / 2 - matrix.f) / matrix.a };
+    return Math.abs(current.x - center.x) < 0.5 && Math.abs(current.y - center.y) < 0.5;
+  }, beforeResize);
+  const afterResize = await cameraCenter();
+  assert.ok(Math.abs(afterResize.x - beforeResize.x) < 0.5);
+  assert.ok(Math.abs(afterResize.y - beforeResize.y) < 0.5);
+  await click('#graphFit');
+  const fitCenter = await cameraCenter();
+  const worldCenter = await graph.locator('#graphCanvas').evaluate(el => ({
+    x: Number.parseFloat(el.style.width) / 2,
+    y: Number.parseFloat(el.style.height) / 2,
+  }));
+  assert.ok(Math.abs(fitCenter.x - worldCenter.x) < 0.5);
+  assert.ok(Math.abs(fitCenter.y - worldCenter.y) < 0.5);
+  assert.deepEqual(readFileSync(file), readFileSync('sample-project/orange-grain/scene.graph.json'));
   assert.deepEqual(errors, []);
 });
 

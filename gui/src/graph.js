@@ -5,11 +5,11 @@ const CARD_HEIGHT = 116;
 const HORIZONTAL_GAP = 104;
 const VERTICAL_GAP = 42;
 const PADDING = 16;
+const GRID_SIZE = 15;
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 2.5;
 
 const viewport = $('graph');
-const sizer = $('graphSizer');
 const canvas = $('graphCanvas');
 const edgeLayer = $('graphEdges');
 const nodeLayer = $('graphNodes');
@@ -19,8 +19,8 @@ let zoom = 1;
 let fitOnResize = true;
 let worldWidth = 540;
 let worldHeight = 280;
-let canvasOffsetX = 0;
-let canvasOffsetY = 0;
+let cameraX = 0;
+let cameraY = 0;
 let layoutKey = '';
 let selectedEdgeKey = null;
 let activeHighlight = null;
@@ -99,23 +99,18 @@ function makeLayout(graph, members) {
   };
 }
 
-function getOffset() {
-  canvasOffsetX = Math.max(0, (viewport.clientWidth - worldWidth * zoom) / 2);
-  canvasOffsetY = Math.max(0, (viewport.clientHeight - worldHeight * zoom) / 2);
-}
-
 function updateSurface() {
   if (!viewport.clientWidth || !viewport.clientHeight) return;
   lastWidth = viewport.clientWidth;
   lastHeight = viewport.clientHeight;
-  getOffset();
-  sizer.style.width = `${Math.max(viewport.clientWidth, worldWidth * zoom)}px`;
-  sizer.style.height = `${Math.max(viewport.clientHeight, worldHeight * zoom)}px`;
   canvas.style.width = `${worldWidth}px`;
   canvas.style.height = `${worldHeight}px`;
-  canvas.style.left = `${canvasOffsetX}px`;
-  canvas.style.top = `${canvasOffsetY}px`;
-  canvas.style.transform = `scale(${zoom})`;
+  canvas.style.left = '0px';
+  canvas.style.top = '0px';
+  canvas.style.transform = `translate(${-cameraX * zoom}px, ${-cameraY * zoom}px) scale(${zoom})`;
+  const gridX = ((-cameraX * zoom) % GRID_SIZE + GRID_SIZE) % GRID_SIZE;
+  const gridY = ((-cameraY * zoom) % GRID_SIZE + GRID_SIZE) % GRID_SIZE;
+  viewport.style.backgroundPosition = `${gridX}px ${gridY}px`;
   $('graphZoomValue').textContent = `${Math.round(zoom * 100)}%`;
 }
 
@@ -125,15 +120,15 @@ function fitGraph() {
   const availableHeight = Math.max(1, viewport.clientHeight - 2);
   zoom = clamp(Math.min(availableWidth / worldWidth, availableHeight / worldHeight, 1.25), MIN_ZOOM, MAX_ZOOM);
   fitOnResize = true;
+  cameraX = (worldWidth - viewport.clientWidth / zoom) / 2;
+  cameraY = (worldHeight - viewport.clientHeight / zoom) / 2;
   updateSurface();
-  viewport.scrollLeft = 0;
-  viewport.scrollTop = 0;
 }
 
 export function graphViewport() {
   return { zoom, fitOnResize, selectedEdgeKey,
-    centerX: (viewport.scrollLeft + lastWidth / 2 - canvasOffsetX) / zoom,
-    centerY: (viewport.scrollTop + lastHeight / 2 - canvasOffsetY) / zoom };
+    centerX: cameraX + lastWidth / (2 * zoom),
+    centerY: cameraY + lastHeight / (2 * zoom) };
 }
 
 export function restoreGraph(view) {
@@ -145,9 +140,9 @@ export function restoreGraph(view) {
   if (view.fitOnResize) return fitGraph();
   fitOnResize = false;
   zoom = view.zoom;
+  cameraX = view.centerX - viewport.clientWidth / (2 * zoom);
+  cameraY = view.centerY - viewport.clientHeight / (2 * zoom);
   updateSurface();
-  viewport.scrollLeft = canvasOffsetX + view.centerX * zoom - viewport.clientWidth / 2;
-  viewport.scrollTop = canvasOffsetY + view.centerY * zoom - viewport.clientHeight / 2;
 }
 
 function resizeGraph() {
@@ -159,13 +154,13 @@ function setZoom(nextZoom, clientX, clientY) {
   const rect = viewport.getBoundingClientRect();
   const pointerX = clamp(clientX - rect.left, 0, viewport.clientWidth);
   const pointerY = clamp(clientY - rect.top, 0, viewport.clientHeight);
-  const worldX = (viewport.scrollLeft + pointerX - canvasOffsetX) / zoom;
-  const worldY = (viewport.scrollTop + pointerY - canvasOffsetY) / zoom;
+  const worldX = cameraX + pointerX / zoom;
+  const worldY = cameraY + pointerY / zoom;
   zoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
   fitOnResize = false;
+  cameraX = worldX - pointerX / zoom;
+  cameraY = worldY - pointerY / zoom;
   updateSurface();
-  viewport.scrollLeft = canvasOffsetX + worldX * zoom - pointerX;
-  viewport.scrollTop = canvasOffsetY + worldY * zoom - pointerY;
 }
 
 function zoomAtCenter(multiplier) {
@@ -502,7 +497,7 @@ export function initGraph(onFocus) {
   viewport.addEventListener('pointerdown', event => {
     if (!graphState?.graph || event.button !== 0 || event.target.closest?.('button, input, select, textarea, .graph-card, .graph-edge')) return;
     pan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-      left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
+      cameraX, cameraY, moved: false };
     viewport.setPointerCapture(event.pointerId);
     viewport.classList.add('is-panning');
   });
@@ -514,8 +509,9 @@ export function initGraph(onFocus) {
     if (pan.moved) {
       fitOnResize = false;
       event.preventDefault();
-      viewport.scrollLeft = pan.left - dx;
-      viewport.scrollTop = pan.top - dy;
+      cameraX = pan.cameraX - dx / zoom;
+      cameraY = pan.cameraY - dy / zoom;
+      updateSurface();
     }
   });
   const finishPan = event => {
