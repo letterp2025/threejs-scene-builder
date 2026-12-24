@@ -25,7 +25,7 @@ function reached(time, ticks, base) {
     BigInt(ticks) * BigInt(base.numerator) * BigInt(time.denominator);
 }
 
-function indexSource(file, tools, caps) {
+async function indexSource(file, tools, caps) {
   const { metadata, adapter } = inspectMedia(file, tools.probe);
   const v = metadata.video;
   check(v.codec === 'h264' && metadata.container?.split(',').includes('mp4') && /\.mp4$/i.test(file),
@@ -34,7 +34,7 @@ function indexSource(file, tools, caps) {
   check(v.width > 0 && v.height > 0 && v.width <= 8192 && v.height <= 8192 &&
     v.rotationDegrees % 90 === 0 && v.timeBase?.numerator > 0, 'Unsupported video dimensions, rotation or time base');
   check(!['smpte2084','arib-std-b67'].includes(v.colorTransfer), 'Convert HDR footage to SDR first');
-  const entries = tools.probe.index(file, v.streamIndex);
+  const entries = await tools.probe.index(file, v.streamIndex);
   check(entries.length, 'No video pictures');
   const origin = entries[0].pts;
   const times = entries.map(({ pts, width, height }, i) => {
@@ -89,7 +89,23 @@ function videoInputs(plan, graph) {
   return [...sources];
 }
 
-export function prepareMedia(plan, graph, tools = adapters(), capabilities, options = {}) {
+async function mapConcurrent(items, limit, operation) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failure;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (!failure) {
+      const index = next++;
+      if (index >= items.length) return;
+      try { results[index] = await operation(items[index]); }
+      catch (error) { failure ??= error; return; }
+    }
+  }));
+  if (failure) throw failure;
+  return results;
+}
+
+export async function prepareMedia(plan, graph, tools = adapters(), capabilities, options = {}) {
   const pictureFormat = options.pictureFormat ?? 'base64';
   check(pictureFormat === 'base64' || pictureFormat === 'rgba8', 'Unsupported picture format ' + pictureFormat);
   const inputs = videoInputs(plan, graph);
@@ -98,11 +114,15 @@ export function prepareMedia(plan, graph, tools = adapters(), capabilities, opti
     try { caps = tools.capabilities(); }
     catch (error) { throw new Error(inputs[0].id + ' (' + inputs[0].props.file + '). ' + error.message); }
   }
-  const indexed = new Map();
+  const uniqueInputs = [...new Map(inputs.map(op => [op.asset, op])).values()];
+  const indexed = new Map(await mapConcurrent(uniqueInputs, 4, async op => {
+    const label = op.id + ' (' + op.props.file + ')';
+    try { return [op.asset, await indexSource(op.asset, tools, caps)]; }
+    catch (e) { throw new Error(label + '. ' + e.message); }
+  }));
   const sources = inputs.map(op => {
     const label = op.id + ' (' + op.props.file + ')';
     try {
-      if (!indexed.has(op.asset)) indexed.set(op.asset, indexSource(op.asset, tools, caps));
       const source = indexed.get(op.asset);
       const fps = plan.scopes?.find(scope => scope.id === op.scope)?.settings.fps ?? plan.settings.fps;
       const last = op.props.startFrame + op.props.durationFrames - 1;

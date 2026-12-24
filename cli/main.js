@@ -329,7 +329,7 @@ async function run(cmd, ...params) {
     const plan = build(graph, dir, Number(args[0] ?? 0));
     if (cmd === 'validate' && plan.operations.some(op => op.implementation === 'videoSource')) {
       const { prepareMedia } = await import('./media/runtime.js');
-      result.media = prepareMedia(plan, graph).diagnostics;
+      result.media = (await prepareMedia(plan, graph)).diagnostics;
     }
     return { ...result, valid: true, plan };
   }

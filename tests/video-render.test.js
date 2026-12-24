@@ -48,7 +48,7 @@ test('presentation timestamps survive reverse seeks, overlap and cuts', async t 
   const { graph, dir, sessions } = fixture(t);
   const play = playbackPlan(graph, dir);
   const open = () => prepareMedia(build(graph,dir), graph);
-  const media = open();
+  const media = await open();
   sessions.push(media);
   const raw = ffmpeg('-i',join(dir,'clip.mp4'),'-f','rawvideo','-pix_fmt','rgba','pipe:1');
   for (const frame of [0, 3, 5, 7, 9, 2, 7, 7]) {
@@ -60,14 +60,14 @@ test('presentation timestamps survive reverse seeks, overlap and cuts', async t 
     assert.deepEqual(atFrame(play,frame).operations[0].sample, build(graph,dir,frame).operations[0].sample);
   }
   graph.nodes[0].props.durationFrames = 3;
-  assert.throws(open, /fade requires a/);
+  await assert.rejects(open(), /fade requires a/);
   graph.timeline[0].props.duration = 1;
-  const cut = open();
+  const cut = await open();
   sessions.push(cut);
   assert.equal((await cut.frames(2)).b, null);
   assert.equal((await cut.frames(3)).a, null);
   graph.nodes[1].props.sourceInSeconds = .9;
-  assert.throws(open, /b .*last video picture/);
+  await assert.rejects(open(), /b .*last video picture/);
 });
 
 test('render and mux an inclusive fractional-rate range with audio omission and replaceable adapters', async t => {
@@ -134,7 +134,7 @@ test('variable picture intervals, unsupported codecs, source context and export 
   const tools = adapters();
   const caps = tools.capabilities();
   const plan = build(graph,dir);
-  const media = prepareMedia(plan, graph, tools, caps);
+  const media = await prepareMedia(plan, graph, tools, caps);
   sessions.push(media);
   const times = [];
   for (const i of [0,1,2,3,4,5,2]) {
@@ -144,13 +144,45 @@ test('variable picture intervals, unsupported codecs, source context and export 
   assert.deepEqual(times, [0,0,0,.1,.1,5/30,0]);
   assert.throws(() => exportProfile(graph.settings, 3, { ...caps, encoders: [] }, tools), /libx264/);
   assert.throws(() => exportProfile(graph.settings, 3, { ...caps, muxers: [] }, tools), /MP4/);
-  const failed = prepareMedia(plan, graph, { ...tools, decoder: {
+  const failed = await prepareMedia(plan, graph, { ...tools, decoder: {
     id: 'fault', open() { throw new Error('decoder unavailable'); }
   } }, caps);
   await assert.rejects(failed.frames(0), /a .*variable.mp4.*frame 0.*decoder unavailable/);
   ffmpeg('-f','lavfi','-i','color=size=16x16:duration=1','-c:v','mpeg4',join(dir,'other.mp4'));
   graph.nodes[0].props.file = 'other.mp4';
-  assert.throws(() => prepareMedia(build(graph,dir), graph, tools, caps), /a .*other.mp4.*H.264/);
+  await assert.rejects(prepareMedia(build(graph,dir), graph, tools, caps), /a .*other.mp4.*H.264/);
+});
+
+test('media indexing limits concurrency and deduplicates shared assets', async t => {
+  const { graph, dir } = fixture(t);
+  const secondFile = join(dir, 'clip-copy.mp4');
+  ffmpeg('-i', join(dir, 'clip.mp4'), '-c', 'copy', secondFile);
+  graph.nodes.find(node => node.id === 'b').props.file = 'clip-copy.mp4';
+  graph.nodes.push(item('c', 'NODE-video-source', { file: 'clip.mp4', durationFrames: 8 }),
+    item('edit2', 'NODE-transition'));
+  graph.links = graph.links.filter(link => link.to !== 'merge.background');
+  graph.links.push({ from: 'c.layer', to: 'edit2.from' }, { from: 'edit.layer', to: 'edit2.to' });
+  graph.output = 'edit2.layer';
+  const base = adapters();
+  let active = 0, maximum = 0, calls = 0;
+  const tools = { ...base, probe: {
+    inspect() { return { version: 'fixture', metadata: {
+      container: 'mov,mp4', video: { streamIndex: 0, codec: 'h264', width: 96, height: 64,
+        rotationDegrees: 0, timeBase: { numerator: 1, denominator: 30 }, durationTicks: 30,
+        durationSeconds: 1, frameCount: 30 }, audio: []
+    } }; },
+    async index() {
+      calls++;
+      maximum = Math.max(maximum, ++active);
+      await new Promise(resolve => setTimeout(resolve, 30));
+      active--;
+      return Array.from({ length: 30 }, (_, i) => ({ pts: i, duration: 1, width: 96, height: 64 }));
+    }
+  } };
+  const media = await prepareMedia(build(graph, dir), graph, tools, { decoders: ['h264'] });
+  await media.close();
+  assert.equal(calls, 2);
+  assert.equal(maximum, 2);
 });
 
 test('an encoder failure preserves the existing destination and removes the partial movie', async t => {

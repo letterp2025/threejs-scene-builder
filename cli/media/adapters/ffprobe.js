@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 function probe(file, args, maxBuffer = 16 << 20) {
   const executable = process.env.THREEJS_FFPROBE || 'ffprobe';
@@ -19,10 +19,47 @@ function probe(file, args, maxBuffer = 16 << 20) {
   return data;
 }
 
+function probeAsync(file, args, maxBuffer = 16 << 20) {
+  const executable = process.env.THREEJS_FFPROBE || 'ffprobe';
+  return new Promise((resolve, reject) => {
+    const child = spawn(executable, ['-v', 'error', '-protocol_whitelist', 'file', ...args, '-of', 'json', file],
+      { windowsHide: true });
+    const chunks = [];
+    let length = 0;
+    let detail = '';
+    let settled = false;
+    const timer = setTimeout(() => finish(new Error('Cannot inspect media: ffprobe timed out')), 120000);
+    function finish(error, data) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) {
+        child.kill();
+        reject(error);
+      } else resolve(data);
+    }
+    child.stdout.on('data', chunk => {
+      length += chunk.length;
+      if (length > maxBuffer) return finish(new Error('Cannot inspect media: ffprobe output exceeded limit'));
+      chunks.push(chunk);
+    });
+    child.stderr.on('data', chunk => { detail = (detail + chunk).slice(-4096); });
+    child.once('error', error => finish(new Error('Cannot inspect media: ' +
+      (error.code === 'ENOENT' ? 'ffprobe was not found. Install FFmpeg or set THREEJS_FFPROBE to its executable path.' : error.message))));
+    child.once('close', code => {
+      if (settled) return;
+      if (code !== 0 || detail.trim()) return finish(new Error('Cannot inspect media: ffprobe could not inspect the media: ' +
+        (detail.trim() || 'exit ' + code)));
+      try { finish(null, JSON.parse(Buffer.concat(chunks, length).toString('utf8'))); }
+      catch (error) { finish(new Error('Cannot inspect media: ffprobe returned invalid JSON: ' + error.message)); }
+    });
+  });
+}
+
 export const ffprobeAdapter = {
   id: 'ffprobe',
-  index(file, stream) {
-    const { frames } = probe(file, ['-select_streams', String(stream), '-show_frames',
+  async index(file, stream) {
+    const { frames } = await probeAsync(file, ['-select_streams', String(stream), '-show_frames',
       '-show_entries', 'frame=best_effort_timestamp,duration,pkt_duration,width,height'], 128 << 20);
     return frames?.map(f => ({
       pts: f.best_effort_timestamp, duration: f.duration ?? f.pkt_duration,

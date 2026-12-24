@@ -276,7 +276,7 @@ export async function render(graph, file, start, end, destination, inline, seque
 
     emitStatus('indexing source media', true);
     const mediaStarted = performance.now();
-    media = prepareMedia(first, graph, tools, caps,
+    media = await prepareMedia(first, graph, tools, caps,
       { pictureFormat: pictureTransport ? 'rgba8' : 'base64' });
     phaseMs.mediaIndexing = performance.now() - mediaStarted;
     throwIfCancelled();

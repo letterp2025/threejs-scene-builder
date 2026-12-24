@@ -40,7 +40,7 @@ node cli/main.js validate scene.graph.json
 node cli/main.js export scene.graph.json 0 89 render.mp4
 ```
 
-`validate` inspects reachable video sources, checks presentation timestamps and rejects unavailable samples. `build FILE FRAME` shows the requested source time without decoding. For a rate of N/D, project frame F samples `sourceInSeconds + (F - startFrame) × D/N`. Time zero is the first presented picture. The last picture starting at or before that time wins, including variable frame rates. Numeric rates retain their decimal meaning. Enter an exact fraction for broadcast rates.
+`validate` inspects reachable video sources, checks presentation timestamps and rejects unavailable samples. Export indexes unique reachable sources with up to four FFprobe scans in flight, retaining per-frame timestamp and dimension checks. `build FILE FRAME` shows the requested source time without decoding. For a rate of N/D, project frame F samples `sourceInSeconds + (F - startFrame) × D/N`. Time zero is the first presented picture. The last picture starting at or before that time wins, including variable frame rates. Numeric rates retain their decimal meaning. Enter an exact fraction for broadcast rates.
 
 `export FILE FIRST LAST OUTPUT.mp4` includes both endpoints, starts output timestamps at zero and requires even dimensions. The receipt beside the movie records the source metadata, runtime, adapters and output settings. Preflight indexes the entire source. Reverse seeks restart decoding, so long sources can take time.
 

@@ -172,9 +172,30 @@ A controlled export comparison then measured the first 300 frames of that docume
 | Base64 baseline | 106.573 s | 183.457 s | 75.575 s | 2.815 fps |
 | Localhost RGBA | 41.354 s | 114.556 s | 72.002 s | 7.254 fps |
 
-The candidate reduced frame-loop time by 61.2% and total export time by 37.6%. It served 525 pictures (1.935 GB). Decoded RGBA pixels matched on the sampled opening, transition and ending checkpoints. Three paired synthetic fixture rounds showed similar throughput when no video source was present and clear gains with one or two simultaneous video sources. The focused test suite passed 22 tests.
+The first candidate reduced frame-loop time by 61.2% and total export time by 37.6%. A second pair reversed the run order. Its candidate took 43.158 seconds for the frame loop (6.951 fps), compared with 121.147 seconds (2.476 fps) for base64: a 64.4% reduction. Total time was 140.799 seconds versus 189.905 seconds, a 25.9% reduction. All 300 decoded frame hashes matched, and FFprobe reported the same H.264 settings, dimensions, frame rate, duration and frame count. Across both candidate runs, frame-loop time was 41.354–43.158 seconds; media indexing varied from 72.002 to 96.288 seconds. Three paired synthetic fixture rounds showed similar throughput when no video source was present and clear gains with one or two simultaneous video sources. The focused test suite passed 22 tests.
 
-This is one documentary pair in one run order. A reverse-order repeat is still needed to check run-order effects. The improvement isolates picture transfer as an important cost, but the roughly 72-second media-indexing stage remains. The export task order tracks the repeat and follow-up study: [faster video exports](../TASKS/TASK-ORDER_EXPORT_FRAME_THROUGHPUT.md).
+The repeat confirms that incoming picture transfer was a major bottleneck. The largest remaining per-frame browser remainder is bridge and serialization overhead. Graph evaluation, source decoding, PNG writing and finalization are smaller in this sample. The export task order tracks the complete measurement and validation plan: [faster video exports](../TASKS/TASK-ORDER_EXPORT_FRAME_THROUGHPUT.md).
+
+#### Media indexing experiment
+
+The documentary uses 68 unique H.264 MP4 assets containing 11,281 frames (489,276,065 bytes). The existing sequential index pass spent 71.231 seconds in frame-level FFprobe scans. A packet-only scan took 5.813 seconds and matched counts, presentation timestamps and durations for all 68 assets. It was not adopted because packet data cannot preserve the current per-frame dimension check.
+
+A bounded four-worker diagnostic ran the same frame-level scans in 16.556 seconds and returned the same 11,281 frames. The CLI now uses asynchronous FFprobe scans with a four-process limit. A matched export pair under this implementation measured:
+
+| Run | Frame loop | Total export | Media indexing | Average frame rate |
+| --- | ---: | ---: | ---: | ---: |
+| Base64 | 124.721 s | 141.709 s | 15.575 s | 2.405 fps |
+| Localhost RGBA | 48.544 s | 68.884 s | 18.907 s | 6.180 fps |
+
+That pair reduced frame-loop time by 61.1% and total time by 51.4%. All 300 decoded frame hashes matched, and both MP4s had the same verified settings. The source indexer change preserved VFR, PTS, and dimensions in the passing video tests.
+
+In the RGBA candidate, media indexing took 18.907 s before the frame loop. The 48.544 s frame loop included 11.246 s graph evaluation, 3.498 s source decoding and a 33.611 s browser/WebGL call. Within that browser call, graph drawing took 1.498 s, PNG capture took 9.661 s and the remaining 22.391 s included a 10.368 s fetch wait plus bridge and serialization work. Output writing took 0.175 s and finalization took 0.295 s; the complete export took 68.884 s. These instrumented phase values use their own timing boundaries and do not add up exactly to wall time.
+
+#### Cached frame-plan experiment
+
+Sampling the shared playback plan took a median 0.075 seconds for 300 frames, compared with 10.035 seconds for rebuilding each frame. A browser-held static plan prototype reduced the Node graph-evaluation phase, but its export frame loop was 43.134 seconds, essentially the same as a prior 43.158-second run without that prototype. Browser time grew, so the prototype was removed. The experiment did not demonstrate an end-to-end gain.
+
+The full 9,000-frame export was deferred at the user's request. It remains the final acceptance step; the short export measurements do not establish the full-run wall time or behavior.
 
 #### Measuring the browser call
 
