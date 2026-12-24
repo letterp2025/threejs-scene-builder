@@ -1,6 +1,6 @@
 # Task order for faster video exports
 
-**Status** — In progress. Localhost RGBA transport and bounded parallel indexing are implemented. Three matched short-segment comparisons preserve output and exceed the frame-loop target. Remaining browser costs and the full five-minute acceptance are pending; the full render is deferred for now.
+**Status** — In progress. The MP4 input picture transport and bounded parallel media indexing are implemented and validated with three matched 300-frame comparisons. A separate PNG-sequence run was stopped after approximately 379 output images and exposed a large browser capture and return cost. The PNG output path, cold-start indexing, cancellation reporting and matched Adobe/DaVinci performance comparison remain open. The full documentary export is deferred.
 
 **Created** — 2026-12-24
 
@@ -8,9 +8,11 @@
 
 ## Objective
 
-Reduce the time it takes to export the complete five-minute documentary at the requested resolution, frame rate and quality. Use the first ten seconds as a repeatable performance sample, and measure the full five minutes after the short sample has a stable improvement. Optimize one measured bottleneck at a time.
+Reduce the time it takes to export stills, PNG sequences and the complete five-minute documentary at the requested resolution, frame rate and quality. Use short repeatable samples to identify and fix one measured bottleneck at a time, then measure the full five minutes after the short samples show stable improvements.
 
 The first milestone is **at least 25% less frame-loop time** for the same 300 frames, with correct output and no regression in total export time. The paired comparisons exceed that target. Final acceptance requires a successful five-minute export and verified MP4 output.
+
+The product performance goal is to approach the picture and export throughput of Adobe and DaVinci Resolve for an equivalent workload. There is no matched reference measurement yet. Compare on the same workstation with equivalent media, dimensions, frame rate, output format, quality and storage. Treat still-image output, PNG sequences and MP4 exports as separate comparisons.
 
 ## Execution update — 2026-12-24
 
@@ -49,30 +51,72 @@ A cached static-plan experiment reduced Node graph-evaluation time from 10.035 s
 
 The experiment uses a local-only `localhost` browser origin. The browser still needs a URL scheme internally to establish its origin; no public website or external service is involved.
 
+## Frame path and latest capture sample — 2026-12-24
+
+The current export has one setup path and a per-frame loop. The renderer page and WebGL context remain open across the export. The PNG sequence and MP4 paths share the browser renderer, but their incoming media-picture transport differs.
+
+| Stage | What the system does | Current cost or behavior |
+| --- | --- | --- |
+| 1. Read and validate | Read the graph, validate it, and resolve the nodes and media sources needed by the export. | Graph setup is separate from drawing pixels. |
+| 2. Index media | FFprobe scans reachable source videos and records frame timestamps, durations and dimensions. | The bounded four-worker indexer is implemented. A one-frame preview of this project still indexed all 68 sources and spent 15.952 s in indexing. A 375-frame sequence sample spent 23.517 s indexing. |
+| 3. Start the renderer | Start Chromium through Playwright, open the renderer page and initialize the browser-side renderer. | In the one-frame sample, browser launch was 0.600 s and page setup was 0.332 s. In the sequence sample these were 0.357 s and 0.341 s. |
+| 4. Build a frame plan | For each output frame, evaluate the graph and animation state to identify operations, values and active sources. | The 375-frame sample spent 13.289 s in graph evaluation, about 35 ms per frame on average. |
+| 5. Resolve source pictures | Decode the source-video pictures needed for the frame and prepare their pixel data. | The 375-frame sample spent 4.681 s here, about 12.5 ms per frame. PNG sequence inputs currently travel in the plan as base64. MP4 input pictures use the localhost RGBA transport by default. |
+| 6. Draw with Three.js | Send the plan and picture references to the browser. The browser prepares layers and issues Three.js/WebGL draws into the canvas. | The `graphDraw` timer measures CPU-side graph traversal and draw-call time; it does not by itself measure all GPU completion time. The 375-frame sample recorded 1.631 s of graph draw time. |
+| 7. Capture the image | Convert the canvas into a PNG with `toDataURL('image/png')`, then extract the base64 text. | PNG capture took 9.171 s across the sample, about 24.5 ms per frame. Capture can include waiting for queued GPU work. |
+| 8. Return and write | Return the PNG string through Playwright. Node converts base64 to bytes and writes a PNG file or sends PNG bytes to FFmpeg. | The 375-frame report put 94.001 s in `browserBridgeAndSerialization`. This residual combines plan and picture transfer, Playwright/browser dispatch, returned PNG serialization and unmeasured overhead. It does not isolate a single cause. |
+| 9. Finish the output | For PNG sequences, finish writing frame files and the receipt. For MP4, FFmpeg encodes and muxes while frames are produced, then the CLI verifies and finalizes the file. | Short MP4 finalization was 0.295 s in the latest matched 300-frame sample. The stopped PNG sequence did not reach a complete export. |
+
+The `webglRender` phase name means the full Playwright call from Node. Its nested browser timings include preparation, graph draw, PNG capture and a residual. Do not describe the whole `webglRender` duration as Three.js drawing, and do not add nested timing values to their parent phase.
+
+| Latest run | Total and progress | Measured evidence |
+| --- | --- | --- |
+| One-frame PNG preview at frame 120 | 18.987 s total | Media indexing 15.952 s; browser launch 0.600 s; page setup 0.332 s; graph evaluation 0.001 s; source decode 0.295 s; browser call 0.470 s; output write 0.002 s. Inside the browser call, graph draw was about 0.131 s, PNG capture about 0.053 s and the residual about 0.272 s. The long wall time was dominated by indexing before drawing. |
+| Stopped PNG sequence | 375 frames in the last performance checkpoint; 379 PNG files were present after stop | Reported elapsed time 149.710 s; frame loop 125.357 s; average frame-loop rate 2.991 fps. It recorded graph evaluation 13.289 s, source decode 4.681 s, `webglRender` 106.635 s and output write 0.342 s. Nested browser times were graph draw 1.631 s, PNG capture 9.171 s and bridge/serialization residual 94.001 s. |
+
+The sequence was explicitly stopped. Its output folder contained 379 PNG files totalling 58,268,944 bytes. The performance report remained marked `running` at its last 375-frame checkpoint because interruption did not write a terminal status. Preserve these partial files unless the project owner asks to remove them. The observed average is about 154 KB per image, but frame sizes vary by content. Estimate final storage from representative samples across different scenes; a single frame is not a reliable full-project estimate.
+
+The single-frame and sequence samples establish two separate costs: indexing dominates the cold one-frame preview, while the reported browser bridge and serialization residual dominates the measured sequence loop. The sample does not prove that Three.js draw calls cause the long export time or isolate which operation inside the residual is slow.
+
 ## Execution order
 
 ### Phase 1 — Confirm the transport improvement — complete
 
 The two transport pairs are complete in both orders. A third pair under the new parallel indexer matched all 300 decoded frame hashes and FFprobe metadata. The frame-loop reduction is repeatable across all three pairs.
 
-### Phase 2 — Rank the remaining costs — short-sample profile complete
+### Phase 2 — Rank the remaining costs — MP4 input profile complete; PNG output profile open
 
 Use the receipts to rank startup and per-frame work separately. The indexing cost has been reduced. Investigate these areas in order of measured cost:
 
 | Area | Current evidence | Planned improvement if confirmed |
 | --- | --- | --- |
-| Browser bridge and serialization | 22.391 s residual in the latest candidate browser call, including 10.368 s fetch wait | Separate fetch wait, plan transfer, dispatch and returned PNG serialization. The input transport already removed most of the previous base64 residual. Measure remaining contributions before changing the transport again. |
-| Graph evaluation | 11.246 s in the latest 300-frame candidate | The cached-plan experiment moved this work into the browser without a repeatable frame-loop gain. Leave the current implementation until a new experiment shows an end-to-end benefit. |
-| Browser drawing and PNG capture | 1.498 s graph draw and 9.661 s capture in the latest candidate | Profile GPU wait and capture separately. Optimize only if a controlled comparison shows a useful gain. |
-| Source decode and seeking | 3.498 s source decode in the latest candidate; media indexing is separate | Profile decoder reads, seeks and repeated timestamps only if longer-range data shows the cost grows materially. Reuse or batch decoded pictures only with correct PTS selection and bounded memory. |
-| PNG return and FFmpeg handoff | 0.175 s output writing; PNG return/serialization is inside browser residual | Compare bounded binary PNG return only if measurements isolate material return overhead. Keep FFmpeg's PNG input and encoder quality fixed. |
-| Encoding and finalization | 0.295 s finalization after the last frame in the latest short run; FFmpeg encodes concurrently | Record encoder settings and full-run finalization. Do not change codec, quality or muxing unless the full export shows this is significant. |
+| PNG return, Playwright bridge and serialization | Stopped sequence: 94.001 s residual within 106.635 s `webglRender` and 125.357 s frame loop. The residual combines multiple operations. | Measure the pieces separately, then compare the existing base64 return with a bounded binary output path. Avoid claiming one residual component is the cause before isolating it. |
+| Cold media indexing | One-frame preview: 15.952 s for 68 sources. Stopped sequence: 23.517 s. The existing four-worker implementation cut earlier indexing from about 71 s to about 16 s in one diagnostic. | Cache probe results with explicit file identity and invalidation, or index only sources required for a single-frame preview. Preserve PTS, duration and per-frame dimension checks. Design persistent cache ownership before implementation. |
+| PNG capture and GPU wait | Stopped sequence: 9.171 s capture, 1.631 s graph draw. Capture may wait for queued GPU work. | Compare `toBlob()` plus direct binary delivery against render-target readback. Three.js recommends `readRenderTargetPixelsAsync()` where readback is required; measure the whole pipeline because asynchronous readback may not improve this workload. |
+| Incoming pictures for PNG sequences | The PNG sequence path still embeds source pictures as base64. The optimized localhost RGBA input path currently defaults to MP4 export. | Extend and benchmark bounded binary input delivery for PNG sequences, keeping PTS, dimensions, orientation and color handling unchanged. |
+| Source decode and seeking | Stopped sequence: 4.681 s over 375 frames, about 12.5 ms per frame. Latest matched MP4 candidate: 3.498 s over 300 frames. | Profile decoder open, seek, read and repeated timestamps before adding reuse or prefetch. Keep PTS selection correct and memory bounded. |
+| Graph evaluation | Stopped sequence: 13.289 s over 375 frames. The cached-plan experiment reduced evaluation but did not improve end-to-end frame-loop time. | Revisit static-plan reuse only after the larger browser/output path is improved and a controlled sample shows an end-to-end benefit. |
+| FFmpeg input and encoding | Latest short MP4 candidate wrote to FFmpeg in 0.175 s and finalized in 0.295 s; FFmpeg encodes concurrently. | If longer exports show PNG encoding or handoff is material, compare raw RGBA input to FFmpeg against PNG input. Keep quality and color behavior fixed and compare the complete export. |
+| Browser/GPU configuration | No controlled hardware-acceleration comparison is recorded. | Record the active WebGL renderer/GPU and output pixel dimensions. Check that export uses hardware acceleration and avoids unintended device-pixel-ratio scaling or unneeded antialiasing. |
 
 Do not combine candidate optimizations before each has a separate before/after result. If an area is too small to matter, record it as measured and leave it unchanged.
 
 ### Phase 3 — Implement measured follow-ups — partially complete
 
-The picture transport and bounded parallel indexer are implemented and tested. The cached-plan trial was rejected because it did not show a repeatable end-to-end gain. For any further bottleneck, write a focused implementation change and checks before changing code. Preserve timestamps, frame order, dimensions, color handling, audio omission, editor playback and failure cleanup. Keep project media and outputs in the owning documentary folder. Use a separate task order when an optimization changes data formats, cache ownership or broad renderer behavior.
+The MP4 incoming-picture transport and bounded parallel indexer are implemented and validated. The cached-plan trial was rejected because it did not show a repeatable end-to-end gain. Implement and measure follow-ups in this order:
+
+1. **Separate the output costs.** Add timings for canvas capture/PNG encoding, Playwright return, Node conversion, disk/FFmpeg handoff and any backpressure. Preserve current parent/child timing boundaries and account for overlaps.
+2. **Replace the returned base64 PNG path.** Benchmark browser `toBlob()` with a direct, bounded binary transfer to the local writer. Compare it with a `WebGLRenderTarget` and `readRenderTargetPixelsAsync()` path. Keep the fastest correct option; do not assume the async readback is faster.
+3. **Extend binary input delivery to PNG sequences.** Reuse the existing localhost RGBA design for decoded source pictures where measurements confirm input transfer matters. Limit data to the current frame and release it after browser consumption.
+4. **Improve cold one-frame startup.** Measure which source probes a single frame actually needs. Consider indexing only those sources for previews and caching metadata for unchanged files. Keep a persistent cache in its own design with explicit ownership, identity and invalidation.
+5. **Pipeline bounded work.** Test decoding the next source picture while the current frame is captured or written. Keep a small bounded queue, preserve frame order and make cancellation release all buffers. Do not parallelize renderer use without proving it is correct and faster.
+6. **Reuse renderer resources.** Confirm that textures, shaders, layers and render targets are reused and warmed before timed work. Keep one browser page and WebGL context for the export. Avoid first-use compilation or repeated uploads on later frames.
+7. **Revisit graph and media work only when material.** The cached graph-plan experiment had no end-to-end win. Decode and graph changes need a repeatable full-loop improvement, not only a faster isolated phase.
+8. **Check MP4 output alternatives.** If PNG capture or encoding remains significant, compare sending raw RGBA to FFmpeg with the current PNG input. Preserve pixel dimensions, order, color and quality, and compare complete exports.
+9. **Fix interrupted-report status.** A stopped or cancelled render must leave a terminal performance-report status and accurate completed-frame count. It must not leave a report labelled `running` after process cleanup.
+10. **Compare with the user's speed target.** Benchmark a matched workload against Adobe and DaVinci Resolve on the same workstation. Record each application's output settings and compare complete elapsed time and sustained throughput.
+
+For every experiment, change one path at a time and keep an unchanged reference. Preserve timestamps, frame order, dimensions, color handling, audio omission, editor playback, bounded memory and failure cleanup. Keep project media and outputs in the owning documentary folder. Use a separate task order if an optimization changes broad renderer behavior or creates a persistent shared cache.
 
 ### Phase 4 — Validate the full documentary — deferred
 
@@ -146,13 +190,17 @@ The export also indexes unique media sources with at most four FFprobe frame sca
 | FFmpeg write or finalization | Profile encoder throughput, pipe backpressure, mux completion and verification on the full range before changing encoding settings. |
 | No clear winner | Repeat controlled comparisons and inspect variability before introducing a new transport. |
 
-## Acceptance checks (full documentary still pending)
+## Acceptance checks (full documentary and speed parity still pending)
 
 - Run baseline and candidate on identical inputs. Alternate the order over at least three paired short fixture runs. Compare the documentary opening twice, reversing the run order on the second pair. Record each result, the median and the range. Repeat if the observed gain is close to run-to-run variation.
 - Compare decoded RGBA pixels before lossy encoding for every fixture frame and documentary frames 0, 10, 11, 12, 120, 235, 236 and 299. Use the same browser and machine. Verify identical pixels, including both sides of each cut. Check fractional rates, overlapping inputs, repeated source pictures and nonzero export starts.
 - Verify the final MP4 with FFprobe. Require 300 ordered frames at 1280 × 720, 30 fps, ten seconds, matching H.264 settings and the same audio omission policy. Check frame order against the baseline by decoding the output. Verify cancellation, cleanup, bounded memory and preservation of an existing destination on failure.
 - Confirm CLI progress, receipts and checkpoints remain usable. Run the focused video and effects checks and `git diff --check`. Record the before and after results in the study, including any regressions and which path actually ran.
 - Enable a candidate by default only after correct output and a repeatable improvement in documentary frame loop and total export time. Report the percentage saved as `100 × (baseline seconds − candidate seconds) / baseline seconds`. If the gain falls short of the milestone, document the gap and remeasure the remaining costs before combining changes.
+- Benchmark still preview, PNG sequence and MP4 separately. For each comparison, hold the graph, media, dimensions, frame range, format and quality constant. Record cold-start time, frame-loop rate, output size and complete elapsed time.
+- Compare an equivalent Adobe and DaVinci Resolve workload on the same machine. Record the application version, settings and storage target. State the measured speed gap; do not claim parity from Three.js draw timing alone.
+- Test the stop/cancel path and confirm the report ends as cancelled, partial outputs remain identifiable and the renderer, writer and temporary local transport are cleaned up.
+- For storage estimates, sample representative frames from multiple visual sections and report their range and average. Do not extrapolate a full project from one frame.
 
 ## Ownership and boundaries
 
@@ -167,3 +215,4 @@ Keep graph JSON, editor playback, preview and PNG sequence behavior compatible. 
 - [Reading export timings](../../cli/README.md#reading-export-timings)
 - [CLI export loop](../../cli/render.js), [media runtime](../../cli/media/runtime.js) and [browser renderer](../../cli/browser/render.js)
 - [Playback plan](../../cli/playback.js), [frame evaluator](../../cli/browser/motion.js) and [FFmpeg adapters](../../cli/media/adapters/ffmpeg.js)
+- [Three.js WebGLRenderer readback APIs](https://threejs.org/docs/pages/WebGLRenderer), [MDN canvas `toBlob()`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob) and [MDN WebGL performance guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)
