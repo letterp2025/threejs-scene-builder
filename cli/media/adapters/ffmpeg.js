@@ -37,6 +37,41 @@ function start(stage, args) {
   return { child, done };
 }
 
+async function writeWithBackpressure(stream, data) {
+  let resolveWrite;
+  let rejectWrite;
+  const writeDone = new Promise((resolve, reject) => {
+    resolveWrite = resolve;
+    rejectWrite = reject;
+  });
+  let canContinue;
+  try {
+    canContinue = stream.write(data, error => error ? rejectWrite(error) : resolveWrite());
+  } catch (error) { throw error; }
+
+  let backpressureMilliseconds = 0;
+  let backpressureDone = Promise.resolve();
+  if (!canContinue) {
+    const started = performance.now();
+    backpressureDone = new Promise((resolve, reject) => {
+      const cleanup = () => {
+        stream.off('drain', onDrain);
+        stream.off('error', onError);
+        stream.off('close', onClose);
+      };
+      const onDrain = () => { cleanup(); resolve(); };
+      const onError = error => { cleanup(); reject(error); };
+      const onClose = () => { cleanup(); reject(new Error('FFmpeg input closed before backpressure cleared')); };
+      stream.once('drain', onDrain);
+      stream.once('error', onError);
+      stream.once('close', onClose);
+    });
+    backpressureDone = backpressureDone.then(() => { backpressureMilliseconds = performance.now() - started; });
+  }
+  await Promise.all([writeDone, backpressureDone]);
+  return { backpressured: !canContinue, backpressureMilliseconds };
+}
+
 async function* rawFrames(file, stream, first, bytes) {
   const args = ['-protocol_whitelist', 'file', '-i', file, '-map', '0:' + stream,
     '-vf', 'trim=start_frame=' + first, '-fps_mode', 'passthrough',
@@ -123,9 +158,8 @@ export const encoder = {
           await done;
           throw new Error('Encoder closed before frame ' + timestamp);
         }
-        await new Promise((resolve, reject) => {
-          child.stdin.write(data, error => error ? reject(new Error('H.264 encode failed. ' + error.message)) : resolve());
-        });
+        try { return await writeWithBackpressure(child.stdin, data); }
+        catch (error) { throw new Error('H.264 encode failed. ' + error.message); }
       },
       finish() { child.stdin.end(); return done; },
       abort() { child.kill(); return done.catch(() => {}); }

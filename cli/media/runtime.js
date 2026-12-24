@@ -58,21 +58,34 @@ async function indexSource(file, tools, caps) {
     firstPts: origin, endPts: origin + end, pictures: times.length, audioOmitted: metadata.audio.length > 0 } };
 }
 
-function videoInputs(plan, graph) {
+function videoInputs(plan, graph, singleFrame = undefined) {
   const ops = new Map(plan.operations.map(op => [op.id, op]));
   const sources = new Set();
   const seen = new Set();
+  const clocks = singleFrame === undefined ? null : compositionClocks(plan, singleFrame);
   function visit(id) {
     if (!id || seen.has(id)) return;
     seen.add(id);
     const op = ops.get(id);
-    if (op.implementation === 'videoSource') sources.add(op);
-    if (op.implementation === 'composition') visit(op.source);
+    if (op.implementation === 'videoSource') {
+      if (singleFrame === undefined || op.sample?.active) sources.add(op);
+      return;
+    }
+    if (op.implementation === 'composition') {
+      if (!clocks || clocks.get(op.id)?.active) visit(op.source);
+      return;
+    }
+    if (op.implementation === 'transition') {
+      if (singleFrame === undefined || op.props.progress < 1) visit(op.from);
+      if (singleFrame === undefined || op.props.progress > 0) visit(op.to);
+      return;
+    }
     for (const key of Object.keys(definition(op.ref).inputs)) visit(op[key]);
   }
   visit(plan.output);
   for (const clip of graph.timeline) {
     if (clip.ref !== 'ANM-transition' || !seen.has(clip.target)) continue;
+    if (singleFrame !== undefined) continue;
     const { start, duration } = clip.props;
     const transition = ops.get(clip.target);
     for (const side of ['from', 'to']) {
@@ -108,7 +121,8 @@ async function mapConcurrent(items, limit, operation) {
 export async function prepareMedia(plan, graph, tools = adapters(), capabilities, options = {}) {
   const pictureFormat = options.pictureFormat ?? 'base64';
   check(pictureFormat === 'base64' || pictureFormat === 'rgba8', 'Unsupported picture format ' + pictureFormat);
-  const inputs = videoInputs(plan, graph);
+  const singleFrame = options.singleFrame;
+  const inputs = videoInputs(plan, graph, singleFrame);
   let caps = capabilities;
   if (!caps && inputs.length) {
     try { caps = tools.capabilities(); }
@@ -125,8 +139,14 @@ export async function prepareMedia(plan, graph, tools = adapters(), capabilities
     try {
       const source = indexed.get(op.asset);
       const fps = plan.scopes?.find(scope => scope.id === op.scope)?.settings.fps ?? plan.settings.fps;
-      const last = op.props.startFrame + op.props.durationFrames - 1;
-      source.locate(videoSample(op.props, last, fps).sourceTimeSeconds);
+      if (singleFrame === undefined) {
+        const last = op.props.startFrame + op.props.durationFrames - 1;
+        source.locate(videoSample(op.props, last, fps).sourceTimeSeconds);
+      } else {
+        const clock = compositionClocks(plan, singleFrame).get(op.scope);
+        const sample = scopedVideoSample(op.props, clock);
+        if (sample.sourceTimeSeconds) source.locate(sample.sourceTimeSeconds);
+      }
       let decoder;
       return {
         id: op.id, info: { id: op.id, ...source.info },

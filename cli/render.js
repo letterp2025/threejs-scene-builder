@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { adapters, prepareMedia } from './media/runtime.js';
 import { exportProfile, startExport } from './media/export.js';
 import { createPictureTransport } from './media/picture-transport.js';
+import { createOutputTransport } from './media/output-transport.js';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './graph.js';
@@ -37,7 +38,7 @@ export function browserPath() {
     '/usr/bin/chromium', chromium.executablePath()].find(path => existsSync(path));
 }
 
-export async function openPage(browser, plan, pictureTransport = null) {
+export async function openPage(browser, plan, pictureTransport = null, outputTransport = null) {
   const rendererOrigin = pictureTransport?.origin ?? 'http://localhost';
   const page = await browser.newPage();
   const files = new Map([
@@ -53,6 +54,9 @@ export async function openPage(browser, plan, pictureTransport = null) {
     const method = route.request().method();
     if (pictureTransport && url.origin === pictureTransport.origin &&
         url.pathname.startsWith(pictureTransport.pathPrefix) && ['GET', 'OPTIONS'].includes(method))
+      return route.continue();
+    if (outputTransport && url.origin === outputTransport.origin &&
+        url.pathname.startsWith(outputTransport.pathPrefix) && ['POST', 'OPTIONS'].includes(method))
       return route.continue();
     if (url.origin !== rendererOrigin) return route.abort();
     if (url.pathname === '/OBJLoader.js') return route.fulfill({ contentType: 'text/javascript', body: objLoaderSource() });
@@ -70,9 +74,14 @@ export async function openPage(browser, plan, pictureTransport = null) {
 
 export async function render(graph, file, start, end, destination, inline, sequence, movie = false, tools = adapters()) {
   const dir = dirname(file);
-  const requestedPictureTransport = movie ? (process.env.THREEJS_EXPORT_PICTURE_TRANSPORT ?? 'loopback-rgba') : 'base64';
+  const requestedPictureTransport = process.env.THREEJS_EXPORT_PICTURE_TRANSPORT ??
+    (movie ? 'loopback-rgba' : 'base64');
   check(['base64', 'loopback-rgba'].includes(requestedPictureTransport),
     'THREEJS_EXPORT_PICTURE_TRANSPORT must be base64 or loopback-rgba');
+  const requestedOutputTransport = process.env.THREEJS_EXPORT_OUTPUT_TRANSPORT ?? 'base64';
+  check(['base64', 'loopback-png'].includes(requestedOutputTransport),
+    'THREEJS_EXPORT_OUTPUT_TRANSPORT must be base64 or loopback-png');
+  const useOutputTransport = !inline && requestedOutputTransport === 'loopback-png';
   const totalStarted = performance.now();
   const initialBuildStarted = performance.now();
   const first = build(graph, dir, start);
@@ -99,15 +108,17 @@ export async function render(graph, file, start, end, destination, inline, seque
     exportPreflight: 0,
     mediaIndexing: 0,
     pictureTransportSetup: 0,
+    outputTransportSetup: 0,
     browserLaunch: 0,
     pageSetup: 0,
     graphEvaluation: 0,
     sourceDecode: 0,
     webglRender: 0,
+    outputConversion: 0,
     outputWrite: 0,
     encodeAndVerify: 0
   };
-  const browserMs = { renderPreparation: 0, graphDraw: 0, pngCapture: 0 };
+  const browserMs = { renderPreparation: 0, graphDraw: 0, pngCapture: 0, outputTransfer: 0 };
   let completedFrames = 0;
   let frameLoopStarted = null;
   let frameLoopEnded = null;
@@ -117,9 +128,13 @@ export async function render(graph, file, start, end, destination, inline, seque
   let browser;
   let media;
   let pictureTransport;
+  let outputTransport;
   let pictureFetchMilliseconds = 0;
   let pictureTransportFallbackReason = null;
+  let outputTransportFallbackReason = null;
   let statusTimer;
+  let encoderBackpressuredFrames = 0;
+  let encoderBackpressureMilliseconds = 0;
   const runStartedAt = new Date().toISOString();
   const report = performanceFile ? {
     schemaVersion: 1,
@@ -146,7 +161,8 @@ export async function render(graph, file, start, end, destination, inline, seque
     const averageFramesPerSecond = frameLoopMs > 0 ? completedFrames / (frameLoopMs / 1000) : null;
     const { renderPreparation, graphDraw, pngCapture } = browserMs;
     // Subtract durations before rounding. The browser clock can have coarser precision than Node's.
-    const residual = phaseMs.webglRender - renderPreparation - graphDraw - pngCapture;
+    const outputTransfer = browserMs.outputTransfer;
+    const residual = phaseMs.webglRender - renderPreparation - graphDraw - pngCapture - outputTransfer;
     return {
       totalElapsedSeconds: rounded(elapsedMs / 1000),
       frameLoopSeconds: rounded(frameLoopMs / 1000),
@@ -158,7 +174,12 @@ export async function render(graph, file, start, end, destination, inline, seque
         renderPreparation: rounded(renderPreparation),
         graphDraw: rounded(graphDraw),
         pngCapture: rounded(pngCapture),
+        outputTransfer: rounded(outputTransfer),
         browserBridgeAndSerialization: rounded(Math.max(0, residual))
+      },
+      outputWriteBreakdownMilliseconds: {
+        encoderBackpressure: rounded(encoderBackpressureMilliseconds),
+        backpressuredFrames: encoderBackpressuredFrames
       },
       pictureTransport: {
         requested: requestedPictureTransport,
@@ -168,6 +189,15 @@ export async function render(graph, file, start, end, destination, inline, seque
         fetchWaitMilliseconds: rounded(pictureFetchMilliseconds),
         browserCallOverlap: pictureTransport ? 'fetch wait is included in webglRender and its bridge/serialization residual' : null,
         ...(pictureTransport?.metrics() ?? {})
+      },
+      pngOutputTransport: {
+        requested: requestedOutputTransport,
+        selected: outputTransport ? 'loopback-png' : 'base64',
+        fallbackReason: outputTransportFallbackReason,
+        setupMilliseconds: rounded(phaseMs.outputTransportSetup),
+        browserTransferMilliseconds: rounded(browserMs.outputTransfer),
+        browserCallOverlap: outputTransport ? 'PNG transfer and Node buffer assembly are included in webglRender' : null,
+        ...(outputTransport?.metrics() ?? {})
       }
     };
   }
@@ -189,6 +219,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     };
     report.metrics = metrics;
     report.pictureTransport = metrics.pictureTransport;
+    report.pngOutputTransport = metrics.pngOutputTransport;
     if (error) report.error = error;
     if (status === 'complete' || status === 'failed' || status === 'cancelled') report.finishedAt = report.updatedAt;
     writeFileSync(performanceFile, JSON.stringify(report, null, 2) + '\n');
@@ -245,11 +276,18 @@ export async function render(graph, file, start, end, destination, inline, seque
     throw error;
   }
 
-  const onInterrupt = () => {
+  const onCancellationSignal = signal => {
+    if (cancelRequested) return;
     cancelRequested = true;
-    process.stderr.write(`[${command}] Cancellation requested; finishing the current frame before cleanup.\n`);
+    if (report) persistPerformance('cancelling', 'cancelling');
+    process.stderr.write(`[${command}] ${signal} received; stopping the in-flight browser call before cleanup.\n`);
+    browser?.close().catch(() => {});
+    writer?.abort().catch(() => {});
   };
+  const onInterrupt = () => onCancellationSignal('SIGINT');
+  const onTerminate = () => onCancellationSignal('SIGTERM');
   process.on('SIGINT', onInterrupt);
+  process.on('SIGTERM', onTerminate);
 
   try {
     if (!inline) mkdirSync(sequence ? output : dirname(output), { recursive: true });
@@ -265,7 +303,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     phaseMs.exportPreflight = performance.now() - preflightStarted;
     throwIfCancelled();
 
-    if (movie && requestedPictureTransport === 'loopback-rgba') {
+    if (requestedPictureTransport === 'loopback-rgba') {
       const transportStarted = performance.now();
       emitStatus('starting local picture transport', true);
       try { pictureTransport = await createPictureTransport(); }
@@ -274,10 +312,24 @@ export async function render(graph, file, start, end, destination, inline, seque
       throwIfCancelled();
     }
 
+    if (useOutputTransport) {
+      const transportStarted = performance.now();
+      emitStatus('starting local PNG output transport', true);
+      try {
+        const allowedOrigin = pictureTransport?.origin ?? 'http://localhost';
+        const maxBytes = graph.settings.width * graph.settings.height * 8 + 65536;
+        outputTransport = await createOutputTransport(allowedOrigin, maxBytes);
+      } catch (error) { outputTransportFallbackReason = error.message; }
+      phaseMs.outputTransportSetup = performance.now() - transportStarted;
+      throwIfCancelled();
+    }
+
     emitStatus('indexing source media', true);
     const mediaStarted = performance.now();
-    media = await prepareMedia(first, graph, tools, caps,
-      { pictureFormat: pictureTransport ? 'rgba8' : 'base64' });
+    media = await prepareMedia(first, graph, tools, caps, {
+      pictureFormat: pictureTransport ? 'rgba8' : 'base64',
+      ...(totalFrames === 1 ? { singleFrame: start } : {})
+    });
     phaseMs.mediaIndexing = performance.now() - mediaStarted;
     throwIfCancelled();
 
@@ -290,13 +342,15 @@ export async function render(graph, file, start, end, destination, inline, seque
 
     emitStatus('preparing graph renderer', true);
     const pageSetupStarted = performance.now();
-    const page = await openPage(browser, first, pictureTransport);
+    const page = await openPage(browser, first, pictureTransport, outputTransport);
     phaseMs.pageSetup = performance.now() - pageSetupStarted;
     if (movie) writer = startExport(output, profile, tools);
     frameLoopStarted = performance.now();
     emitStatus('rendering', true);
     statusTimer = reportProgress ? setInterval(() => emitStatus('rendering', true), statusIntervalMs) : undefined;
 
+    let prefetchedFrame = null;
+    let prefetchedPictures = null;
     for (let frame = start; frame <= end; frame++) {
       throwIfCancelled();
       currentFrame = frame;
@@ -309,15 +363,35 @@ export async function render(graph, file, start, end, destination, inline, seque
         op.asset = '/assets/' + op.id;
       }
       const decodeStarted = performance.now();
-      const pictures = await media.frames(frame);
+      let pictures;
+      if (prefetchedFrame === frame) {
+        pictures = prefetchedPictures;
+        prefetchedFrame = null;
+        prefetchedPictures = null;
+      } else pictures = await media.frames(frame);
       const pictureReferences = pictureTransport ? pictureTransport.setFrame(frame, pictures) : [];
+      const outputUrl = outputTransport?.beginFrame(frame) ?? null;
       if (!pictureTransport) plan.pictures = pictures;
       phaseMs.sourceDecode += performance.now() - decodeStarted;
       throwIfCancelled();
       const renderStarted = performance.now();
       let result;
+      let receivedOutput;
+      let nextPicturesPromise;
+      let nextPicturesFrame;
+      let nextPicturesStarted;
+      const awaitNextPictures = async () => {
+        if (!nextPicturesPromise) return;
+        try {
+          prefetchedPictures = await nextPicturesPromise;
+          prefetchedFrame = nextPicturesFrame;
+        } finally {
+          phaseMs.sourceDecode += performance.now() - nextPicturesStarted;
+          nextPicturesPromise = null;
+        }
+      };
       try {
-        result = await page.evaluate(async ({ plan: p, pictureReferences: references }) => {
+        const renderPromise = page.evaluate(async ({ plan: p, pictureReferences: references, outputUrl }) => {
           let fetchWaitMilliseconds = 0;
           if (references.length) {
             const fetchStarted = performance.now();
@@ -333,11 +407,23 @@ export async function render(graph, file, start, end, destination, inline, seque
             p.pictures = Object.fromEntries(entries);
           }
           const timings = {};
-          const png = await window.draw(p, timings);
+          const png = await window.draw(p, timings, outputUrl);
           return { png, timings, fetchWaitMilliseconds };
-        }, { plan, pictureReferences });
+        }, { plan, pictureReferences, outputUrl });
+        if (frame < end) {
+          nextPicturesFrame = frame + 1;
+          nextPicturesStarted = performance.now();
+          nextPicturesPromise = media.frames(nextPicturesFrame);
+          nextPicturesPromise.catch(() => {});
+        }
+        result = await renderPromise;
+        if (outputTransport) receivedOutput = outputTransport.takeFrame(frame);
+      } catch (error) {
+        try { await awaitNextPictures(); } catch {}
+        throw error;
       } finally {
         pictureTransport?.clearFrame(frame);
+        outputTransport?.clearFrame(frame);
       }
       const { png, timings } = result;
       pictureFetchMilliseconds += result.fetchWaitMilliseconds;
@@ -345,14 +431,23 @@ export async function render(graph, file, start, end, destination, inline, seque
       browserMs.renderPreparation += timings.renderPreparation;
       browserMs.graphDraw += timings.graphDraw;
       browserMs.pngCapture += timings.pngCapture;
-      const outputStarted = performance.now();
+      browserMs.outputTransfer += timings.outputTransfer ?? 0;
       if (inline) return { png, frame };
-      if (writer) await writer.write(Buffer.from(png, 'base64'));
-      else writeFileSync(target, Buffer.from(png, 'base64'));
+      const conversionStarted = performance.now();
+      const pngBytes = receivedOutput?.data ?? Buffer.from(png, 'base64');
+      phaseMs.outputConversion += performance.now() - conversionStarted;
+      const outputStarted = performance.now();
+      if (writer) {
+        const writeResult = await writer.write(pngBytes);
+        if (writeResult?.backpressured) encoderBackpressuredFrames++;
+        encoderBackpressureMilliseconds += writeResult?.backpressureMilliseconds ?? 0;
+      }
+      else writeFileSync(target, pngBytes);
       phaseMs.outputWrite += performance.now() - outputStarted;
       completedFrames++;
       currentFrame = null;
       emitStatus('rendering');
+      await awaitNextPictures();
     }
 
     frameLoopEnded = performance.now();
@@ -365,6 +460,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     const performanceSummary = snapshot();
     const outputReport = { output, start, end, browser: browser.version(), plan: first, graph,
       media: media.diagnostics, pictureTransport: performanceSummary.pictureTransport,
+      pngOutputTransport: performanceSummary.pngOutputTransport,
       encoding, performance: performanceSummary, performanceFile };
     writeFileSync(receipt, JSON.stringify(outputReport, null, 2) + '\n');
     if (report) {
@@ -374,6 +470,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     emitStatus('complete', true);
     return { output, receipt, start, end, plan: first, encoding,
       pictureTransport: performanceSummary.pictureTransport,
+      pngOutputTransport: performanceSummary.pngOutputTransport,
       performance: performanceSummary, performanceFile,
       audioOmitted: media.diagnostics.sources.filter(s => s.audioOmitted).map(s => s.id) };
   } catch (error) {
@@ -388,6 +485,7 @@ export async function render(graph, file, start, end, destination, inline, seque
   } finally {
     clearInterval(statusTimer);
     process.off('SIGINT', onInterrupt);
-    await Promise.all([writer?.abort(), media?.close(), browser?.close(), pictureTransport?.close()]);
+    process.off('SIGTERM', onTerminate);
+    await Promise.all([writer?.abort(), media?.close(), browser?.close(), pictureTransport?.close(), outputTransport?.close()]);
   }
 }

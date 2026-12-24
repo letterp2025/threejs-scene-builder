@@ -260,12 +260,22 @@ export async function draw(plan, timings) {
   }
 }
 
-export async function render(plan, timings) {
+export async function render(plan, timings, outputUrl = null) {
   await draw(plan, timings);
   const captureStarted = timings && performance.now();
+  if (outputUrl) {
+    const blob = await new Promise((resolve, reject) => {
+      renderer.domElement.toBlob(value => value ? resolve(value) : reject(new Error('PNG capture failed')), 'image/png');
+    });
+    if (timings) timings.pngCapture = performance.now() - captureStarted;
+    const transferStarted = timings && performance.now();
+    const response = await fetch(outputUrl, { method: 'POST', body: blob, cache: 'no-store' });
+    if (!response.ok) throw new Error('PNG output transfer failed with status ' + response.status);
+    if (timings) timings.outputTransfer = performance.now() - transferStarted;
+    return null;
+  }
   const png = renderer.domElement.toDataURL('image/png');
   if (!png.startsWith('data:image/png;')) throw new Error('PNG capture failed');
-  const payload = png.split(',')[1];
   if (timings) timings.pngCapture = performance.now() - captureStarted;
-  return payload;
+  return png.split(',')[1];
 }
