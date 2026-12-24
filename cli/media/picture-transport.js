@@ -16,7 +16,9 @@ export async function createPictureTransport() {
   let currentFrame = null;
   let bytesServed = 0;
   let picturesServed = 0;
+  let receivePng;
   const server = createServer((request, response) => {
+    if (receivePng && request.method === 'POST') return receivePng(request, response);
     const sourceOrigin = request.headers.origin;
     if (!loopback(request.socket.remoteAddress) ||
         (sourceOrigin ? sourceOrigin !== origin : request.headers['sec-fetch-site'] !== 'same-origin'))
@@ -77,6 +79,7 @@ export async function createPictureTransport() {
 
   return {
     origin,
+    setPngReceiver(handler) { receivePng = handler; },
     pathPrefix,
     setFrame(frame, pictures) {
       if (closed) throw new Error('Raw picture transport is closed');

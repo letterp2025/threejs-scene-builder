@@ -12,7 +12,7 @@ function loopback(address) {
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-export async function createOutputTransport(allowedOrigin, maxBytes) {
+export async function createOutputTransport(pictureTransport, maxBytes) {
   const token = randomUUID().replaceAll('-', '');
   let origin;
   let activeFrame = null;
@@ -20,8 +20,8 @@ export async function createOutputTransport(allowedOrigin, maxBytes) {
   let framesReceived = 0;
   let receiveMilliseconds = 0;
   let bufferAssemblyMilliseconds = 0;
-  const server = createServer((request, response) => {
-    if (!loopback(request.socket.remoteAddress) || request.headers.origin !== allowedOrigin)
+  function receive(request, response) {
+    if (!loopback(request.socket.remoteAddress) || request.headers.origin !== origin)
       return reject(response, 403);
 
     let url;
@@ -33,7 +33,7 @@ export async function createOutputTransport(allowedOrigin, maxBytes) {
         !Number.isSafeInteger(frame) || activeFrame?.frame !== frame) return reject(response);
 
     const cors = {
-      'Access-Control-Allow-Origin': allowedOrigin,
+      'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Private-Network': 'true',
       'Access-Control-Allow-Methods': 'POST',
       'Access-Control-Allow-Headers': 'Content-Type',
@@ -46,7 +46,7 @@ export async function createOutputTransport(allowedOrigin, maxBytes) {
       response.end();
       return;
     }
-    if (request.method !== 'POST' || request.headers['content-type']?.split(';', 1)[0] !== 'image/png' ||
+    if (request.method !== 'POST' || request.headers['content-type'] !== 'image/png' ||
         activeFrame.data || activeFrame.receiving) return reject(response, 405);
 
     const frameState = activeFrame;
@@ -95,9 +95,14 @@ export async function createOutputTransport(allowedOrigin, maxBytes) {
     request.on('error', () => {
       if (activeFrame === frameState) frameState.receiving = false;
     });
-  });
+  }
 
-  try {
+  // Keep Chromium's requests same-origin even when both transports are active.
+  const server = pictureTransport ? null : createServer(receive);
+  if (pictureTransport) {
+    origin = pictureTransport.origin;
+    pictureTransport.setPngReceiver(receive);
+  } else try {
     await new Promise((resolve, rejectPromise) => {
       server.once('error', rejectPromise);
       server.listen(0, 'localhost', resolve);
@@ -106,7 +111,7 @@ export async function createOutputTransport(allowedOrigin, maxBytes) {
     server.close(() => {});
     throw error;
   }
-  origin = `http://localhost:${server.address().port}`;
+  if (server) origin = `http://localhost:${server.address().port}`;
   const pathPrefix = `/${token}/`;
   let closed = false;
 
@@ -141,6 +146,10 @@ export async function createOutputTransport(allowedOrigin, maxBytes) {
       if (closed) return Promise.resolve();
       closed = true;
       activeFrame = null;
+      if (pictureTransport) {
+        pictureTransport.setPngReceiver(null);
+        return Promise.resolve();
+      }
       server.closeIdleConnections?.();
       return new Promise((resolve, rejectPromise) => {
         server.close(error => error ? rejectPromise(error) : resolve());

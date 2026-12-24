@@ -44,6 +44,40 @@ function fixture(t) {
   return { dir, file, graph, sessions };
 }
 
+test('binary PNG and prefetched pictures preserve every transition frame and pruned endpoints', async t => {
+  const { graph, dir, file } = fixture(t);
+  const flags = ['THREEJS_EXPORT_OUTPUT_TRANSPORT', 'THREEJS_EXPORT_PICTURE_TRANSPORT',
+    'THREEJS_EXPORT_PREFETCH', 'THREEJS_EXPORT_PRUNE_STILL'];
+  for (const key of flags) {
+    const saved = process.env[key];
+    t.after(() => {
+      if (saved === undefined) delete process.env[key];
+      else process.env[key] = saved;
+    });
+    delete process.env[key];
+  }
+  const pixels = path => ffmpeg('-i',join(dir,path),'-f','rawvideo','-pix_fmt','rgba','pipe:1');
+  await render(graph,file,2,8,'reference',false,true);
+  process.env.THREEJS_EXPORT_OUTPUT_TRANSPORT = 'loopback-png';
+  process.env.THREEJS_EXPORT_PICTURE_TRANSPORT = 'loopback-rgba';
+  process.env.THREEJS_EXPORT_PREFETCH = '1';
+  process.env.THREEJS_EXPORT_PRUNE_STILL = '1';
+  const result = await render(graph,file,2,8,'candidate',false,true);
+  assert.equal(result.pngOutputTransport.framesReceived,7);
+  assert.equal(result.pictureTransport.selected,'loopback-rgba');
+  assert.equal(result.performance.prefetch,true);
+  for (let frame = 2; frame <= 8; frame++) {
+    const name = String(frame).padStart(6,'0') + '.png';
+    const expected = pixels(join('reference',name));
+    assert.deepEqual(pixels(join('candidate',name)),expected);
+    if ([3,5,7].includes(frame)) {
+      const still = await render(graph,file,frame,frame,name,false,false);
+      assert.equal(still.performance.pruneStill,true);
+      assert.deepEqual(pixels(name),expected);
+    }
+  }
+});
+
 test('presentation timestamps survive reverse seeks, overlap and cuts', async t => {
   const { graph, dir, sessions } = fixture(t);
   const play = playbackPlan(graph, dir);

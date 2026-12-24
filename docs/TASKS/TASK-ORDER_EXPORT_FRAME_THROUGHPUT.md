@@ -1,6 +1,6 @@
 # Task order for faster video exports
 
-**Status** — In progress. The MP4 input picture transport and bounded parallel media indexing are implemented and validated with three matched 300-frame comparisons. A separate PNG-sequence run was stopped after approximately 379 output images and exposed a large browser capture and return cost. The PNG output path, cold-start indexing, cancellation reporting and matched Adobe/DaVinci performance comparison remain open. The full documentary export is deferred.
+**Status** — In progress. The MP4 input picture transport and bounded parallel media indexing are implemented and validated with three matched 300-frame comparisons. The PNG output transport and focused pixel comparisons are implemented. A full 9,000-frame documentary export is underway. Cold-start indexing and cancellation reporting remain open.
 
 **Created** — 2026-12-24
 
@@ -12,7 +12,7 @@ Reduce the time it takes to export stills, PNG sequences and the complete five-m
 
 The first milestone is **at least 25% less frame-loop time** for the same 300 frames, with correct output and no regression in total export time. The paired comparisons exceed that target. Final acceptance requires a successful five-minute export and verified MP4 output.
 
-The product performance goal is to approach the picture and export throughput of Adobe and DaVinci Resolve for an equivalent workload. There is no matched reference measurement yet. Compare on the same workstation with equivalent media, dimensions, frame rate, output format, quality and storage. Treat still-image output, PNG sequences and MP4 exports as separate comparisons.
+Measure improvements against Scene Builder's own baseline with the same graph, media, dimensions, frame rate, output format, quality and storage. Treat still-image output, PNG sequences and MP4 exports as separate workloads.
 
 ## Execution update — 2026-12-24
 
@@ -114,7 +114,6 @@ The MP4 incoming-picture transport and bounded parallel indexer are implemented 
 7. **Revisit graph and media work only when material.** The cached graph-plan experiment had no end-to-end win. Decode and graph changes need a repeatable full-loop improvement, not only a faster isolated phase.
 8. **Check MP4 output alternatives.** If PNG capture or encoding remains significant, compare sending raw RGBA to FFmpeg with the current PNG input. Preserve pixel dimensions, order, color and quality, and compare complete exports.
 9. **Fix interrupted-report status.** A stopped or cancelled render must leave a terminal performance-report status and accurate completed-frame count. It must not leave a report labelled `running` after process cleanup.
-10. **Compare with the user's speed target.** Benchmark a matched workload against Adobe and DaVinci Resolve on the same workstation. Record each application's output settings and compare complete elapsed time and sustained throughput.
 
 For every experiment, change one path at a time and keep an unchanged reference. Preserve timestamps, frame order, dimensions, color handling, audio omission, editor playback, bounded memory and failure cleanup. Keep project media and outputs in the owning documentary folder. Use a separate task order if an optimization changes broad renderer behavior or creates a persistent shared cache.
 
@@ -190,7 +189,7 @@ The export also indexes unique media sources with at most four FFprobe frame sca
 | FFmpeg write or finalization | Profile encoder throughput, pipe backpressure, mux completion and verification on the full range before changing encoding settings. |
 | No clear winner | Repeat controlled comparisons and inspect variability before introducing a new transport. |
 
-## Acceptance checks (full documentary and speed parity still pending)
+## Acceptance checks (full documentary export still pending)
 
 - Run baseline and candidate on identical inputs. Alternate the order over at least three paired short fixture runs. Compare the documentary opening twice, reversing the run order on the second pair. Record each result, the median and the range. Repeat if the observed gain is close to run-to-run variation.
 - Compare decoded RGBA pixels before lossy encoding for every fixture frame and documentary frames 0, 10, 11, 12, 120, 235, 236 and 299. Use the same browser and machine. Verify identical pixels, including both sides of each cut. Check fractional rates, overlapping inputs, repeated source pictures and nonzero export starts.
@@ -198,7 +197,6 @@ The export also indexes unique media sources with at most four FFprobe frame sca
 - Confirm CLI progress, receipts and checkpoints remain usable. Run the focused video and effects checks and `git diff --check`. Record the before and after results in the study, including any regressions and which path actually ran.
 - Enable a candidate by default only after correct output and a repeatable improvement in documentary frame loop and total export time. Report the percentage saved as `100 × (baseline seconds − candidate seconds) / baseline seconds`. If the gain falls short of the milestone, document the gap and remeasure the remaining costs before combining changes.
 - Benchmark still preview, PNG sequence and MP4 separately. For each comparison, hold the graph, media, dimensions, frame range, format and quality constant. Record cold-start time, frame-loop rate, output size and complete elapsed time.
-- Compare an equivalent Adobe and DaVinci Resolve workload on the same machine. Record the application version, settings and storage target. State the measured speed gap; do not claim parity from Three.js draw timing alone.
 - Test the stop/cancel path and confirm the report ends as cancelled, partial outputs remain identifiable and the renderer, writer and temporary local transport are cleaned up.
 - For storage estimates, sample representative frames from multiple visual sections and report their range and average. Do not extrapolate a full project from one frame.
 

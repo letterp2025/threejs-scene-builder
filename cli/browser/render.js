@@ -136,7 +136,12 @@ export async function draw(plan, timings) {
     if (!id || layers.has(id)) continue;
     const op = ops.get(id);
     layers.set(id, await makeLayer(op, clocks.get(op.scope).settings, ops));
-    pending.push(op.background, op.foreground, op.mask, op.source, op.from, op.to, ops.get(op.material)?.texture);
+    if (plan.pruneStill && op.implementation === 'transition') {
+      if (op.props.progress < 1) pending.push(op.from);
+      if (op.props.progress > 0) pending.push(op.to);
+    } else if (!(plan.pruneStill && op.implementation === 'composition' && !clocks.get(id).active)) {
+      pending.push(op.background, op.foreground, op.mask, op.source, op.from, op.to, ops.get(op.material)?.texture);
+    }
   }
 
   for (const op of plan.operations) if (op.implementation === 'videoSource' && layers.has(op.id))

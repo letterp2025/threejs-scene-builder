@@ -39,7 +39,7 @@ export function browserPath() {
 }
 
 export async function openPage(browser, plan, pictureTransport = null, outputTransport = null) {
-  const rendererOrigin = pictureTransport?.origin ?? 'http://localhost';
+  const rendererOrigin = pictureTransport?.origin ?? outputTransport?.origin ?? 'http://localhost';
   const page = await browser.newPage();
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],
@@ -124,6 +124,10 @@ export async function render(graph, file, start, end, destination, inline, seque
   let frameLoopEnded = null;
   let currentFrame = null;
   let cancelRequested = false;
+  const prefetch = process.env.THREEJS_EXPORT_PREFETCH === '1' && totalFrames > 1;
+  const pruneStill = process.env.THREEJS_EXPORT_PRUNE_STILL === '1' && totalFrames === 1;
+  let pendingDecode;
+  let abortingWriter;
   let writer;
   let browser;
   let media;
@@ -169,6 +173,7 @@ export async function render(graph, file, start, end, destination, inline, seque
       averageFramesPerSecond: averageFramesPerSecond === null ? null : rounded(averageFramesPerSecond),
       averageFrameMilliseconds: completedFrames ? rounded(frameLoopMs / completedFrames) : null,
       completedFrames,
+      prefetch, pruneStill,
       phaseMilliseconds: Object.fromEntries(Object.entries(phaseMs).map(([key, value]) => [key, rounded(value)])),
       webglRenderBreakdownMilliseconds: {
         renderPreparation: rounded(renderPreparation),
@@ -245,6 +250,7 @@ export async function render(graph, file, start, end, destination, inline, seque
   }
 
   function emitStatus(stage, force = false) {
+    if (cancelRequested) return;
     const now = performance.now();
     if (!reportProgress || (!force && now - lastStatusAt < statusIntervalMs)) return;
     lastStatusAt = now;
@@ -282,7 +288,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     if (report) persistPerformance('cancelling', 'cancelling');
     process.stderr.write(`[${command}] ${signal} received; stopping the in-flight browser call before cleanup.\n`);
     browser?.close().catch(() => {});
-    writer?.abort().catch(() => {});
+    abortingWriter = writer?.abort().catch(() => {});
   };
   const onInterrupt = () => onCancellationSignal('SIGINT');
   const onTerminate = () => onCancellationSignal('SIGTERM');
@@ -316,9 +322,8 @@ export async function render(graph, file, start, end, destination, inline, seque
       const transportStarted = performance.now();
       emitStatus('starting local PNG output transport', true);
       try {
-        const allowedOrigin = pictureTransport?.origin ?? 'http://localhost';
         const maxBytes = graph.settings.width * graph.settings.height * 8 + 65536;
-        outputTransport = await createOutputTransport(allowedOrigin, maxBytes);
+        outputTransport = await createOutputTransport(pictureTransport, maxBytes);
       } catch (error) { outputTransportFallbackReason = error.message; }
       phaseMs.outputTransportSetup = performance.now() - transportStarted;
       throwIfCancelled();
@@ -328,7 +333,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     const mediaStarted = performance.now();
     media = await prepareMedia(first, graph, tools, caps, {
       pictureFormat: pictureTransport ? 'rgba8' : 'base64',
-      ...(totalFrames === 1 ? { singleFrame: start } : {})
+      ...(pruneStill ? { singleFrame: start } : {})
     });
     phaseMs.mediaIndexing = performance.now() - mediaStarted;
     throwIfCancelled();
@@ -344,6 +349,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     const pageSetupStarted = performance.now();
     const page = await openPage(browser, first, pictureTransport, outputTransport);
     phaseMs.pageSetup = performance.now() - pageSetupStarted;
+    throwIfCancelled();
     if (movie) writer = startExport(output, profile, tools);
     frameLoopStarted = performance.now();
     emitStatus('rendering', true);
@@ -356,6 +362,7 @@ export async function render(graph, file, start, end, destination, inline, seque
       currentFrame = frame;
       const graphStarted = performance.now();
       const plan = frame === start ? structuredClone(first) : build(graph, dir, frame);
+      if (pruneStill) plan.pruneStill = true;
       phaseMs.graphEvaluation += performance.now() - graphStarted;
       const target = sequence ? join(output, String(frame).padStart(6, '0') + '.png') : output;
       for (const op of plan.operations) if (op.asset) {
@@ -377,19 +384,6 @@ export async function render(graph, file, start, end, destination, inline, seque
       const renderStarted = performance.now();
       let result;
       let receivedOutput;
-      let nextPicturesPromise;
-      let nextPicturesFrame;
-      let nextPicturesStarted;
-      const awaitNextPictures = async () => {
-        if (!nextPicturesPromise) return;
-        try {
-          prefetchedPictures = await nextPicturesPromise;
-          prefetchedFrame = nextPicturesFrame;
-        } finally {
-          phaseMs.sourceDecode += performance.now() - nextPicturesStarted;
-          nextPicturesPromise = null;
-        }
-      };
       try {
         const renderPromise = page.evaluate(async ({ plan: p, pictureReferences: references, outputUrl }) => {
           let fetchWaitMilliseconds = 0;
@@ -410,17 +404,12 @@ export async function render(graph, file, start, end, destination, inline, seque
           const png = await window.draw(p, timings, outputUrl);
           return { png, timings, fetchWaitMilliseconds };
         }, { plan, pictureReferences, outputUrl });
-        if (frame < end) {
-          nextPicturesFrame = frame + 1;
-          nextPicturesStarted = performance.now();
-          nextPicturesPromise = media.frames(nextPicturesFrame);
-          nextPicturesPromise.catch(() => {});
+        if (prefetch && frame < end) {
+          pendingDecode = media.frames(frame + 1);
+          pendingDecode.catch(() => {});
         }
         result = await renderPromise;
         if (outputTransport) receivedOutput = outputTransport.takeFrame(frame);
-      } catch (error) {
-        try { await awaitNextPictures(); } catch {}
-        throw error;
       } finally {
         pictureTransport?.clearFrame(frame);
         outputTransport?.clearFrame(frame);
@@ -447,16 +436,25 @@ export async function render(graph, file, start, end, destination, inline, seque
       completedFrames++;
       currentFrame = null;
       emitStatus('rendering');
-      await awaitNextPictures();
+      if (pendingDecode) {
+        // Only the exposed wait contributes to frame-loop wall time.
+        const waitStarted = performance.now();
+        prefetchedPictures = await pendingDecode;
+        phaseMs.sourceDecode += performance.now() - waitStarted;
+        prefetchedFrame = frame + 1;
+        pendingDecode = null;
+      }
     }
 
     frameLoopEnded = performance.now();
+    clearInterval(statusTimer);
     throwIfCancelled();
     emitStatus(movie ? 'finalizing and verifying MP4' : 'writing render receipt', true);
     const finalizeStarted = performance.now();
     const encoding = await writer?.finish();
     phaseMs.encodeAndVerify = performance.now() - finalizeStarted;
     writer = null;
+    throwIfCancelled();
     const performanceSummary = snapshot();
     const outputReport = { output, start, end, browser: browser.version(), plan: first, graph,
       media: media.diagnostics, pictureTransport: performanceSummary.pictureTransport,
@@ -486,6 +484,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     clearInterval(statusTimer);
     process.off('SIGINT', onInterrupt);
     process.off('SIGTERM', onTerminate);
-    await Promise.all([writer?.abort(), media?.close(), browser?.close(), pictureTransport?.close(), outputTransport?.close()]);
+    await pendingDecode?.catch(() => {});
+    await Promise.all([abortingWriter ?? writer?.abort(), media?.close(), browser?.close(), pictureTransport?.close(), outputTransport?.close()]);
   }
 }
