@@ -145,21 +145,36 @@ As the project expands, the CLI could support batch rendering, repeatable media 
 
 For an export, **rendering a frame** means producing the image for one project frame. The runtime evaluates the graph for that frame, resolves its source pictures, and asks Three.js/WebGL to draw the result. This repeats for every requested output frame.
 
-The video export then sends each rendered PNG to FFmpeg. FFmpeg encodes the pictures as H.264 and muxes them into an MP4. Encoding runs while frames are being produced, so the frame loop and encoder overlap. The CLI's `outputWrite` metric measures handing a PNG to the encoder pipe; it is not the full H.264 encode time. `encodeAndVerify` measures draining the encoder, finishing the MP4 and checking its metadata after the final frame.
-
-This distinction matters when diagnosing a slow export:
+The browser captures each frame as a PNG and returns it to Node. The CLI pipes the PNG to FFmpeg, which encodes the pictures as H.264 and muxes them into an MP4 while the next frames are being produced. This overlap means the pipe timing alone cannot tell us the cost of encoding.
 
 | Step | What it measures | CLI performance field |
 | --- | --- | --- |
 | Graph evaluation | Build the operations and values needed for the requested frame | `graphEvaluation` |
 | Source decode | Resolve the source pictures used by the graph | `sourceDecode` |
-| Frame rendering | Draw the operations into the final frame with WebGL | `webglRender` |
-| Encoder handoff | Write the rendered PNG to FFmpeg's input pipe | `outputWrite` |
-| Encode and verify | Finish H.264 encoding, mux the MP4 and validate the result | `encodeAndVerify` |
+| Browser round trip | Send the plan and pictures, prepare and draw the frame, capture the PNG and return it to Node | `webglRender` |
+| Encoder handoff | Convert base64 to a buffer and write to FFmpeg's input pipe, including any wait for capacity | `outputWrite` |
+| Encode and verify | Drain the encoder, finish muxing, verify metadata and rename the MP4 | `encodeAndVerify` |
 
-An export study on the five-minute documentary reconstruction used 1280 x 720 at 30 fps (9,000 frames). It was stopped after 523 frames. Media indexing took 77.3 seconds; the measured frame loop took 188.1 seconds and averaged 2.78 frames per second. Inside that loop, graph evaluation took 22.5 seconds, source decoding 6.0 seconds, WebGL frame rendering 159.2 seconds, and encoder handoff 0.27 seconds. WebGL frame rendering was the largest measured cost. The final encode-and-verify phase did not run, so its total cost is still unknown. At the observed frame rate, the full export was estimated at roughly 55 minutes, with finalization potentially adding time.
+#### Documentary sample
 
-The CLI wrote the sample's checkpointed measurements to `documentary-first-five-minutes.mp4.performance.json` beside the documentary project's render output. Project render files remain with that project; this repository study records the findings, not the generated media.
+The five-minute reconstruction used 1280 × 720 at 30 fps (9,000 frames). We stopped after 523 frames. Media indexing took 77.3 seconds. The frame loop took 188.1 seconds at 2.78 frames per second. Graph evaluation took 22.5 seconds, source decoding 6.0 seconds, the browser round trip 159.2 seconds and encoder handoff 0.27 seconds. The estimated full export time was roughly 55 minutes plus finalization, which the sample never reached.
+
+The browser call accounted for about 85% of the measured frame loop. The original report recorded only the total, so we cannot recover how much of those 159.2 seconds went to drawing, capture or moving data.
+
+The original report is `documentary-first-five-minutes.mp4.performance.json` beside the documentary project's render output.
+
+#### Measuring the browser call
+
+The [CLI timing breakdown](../../cli/README.md#reading-export-timings) divides `phaseMilliseconds.webglRender` into four cumulative durations under `webglRenderBreakdownMilliseconds`. A separate synthetic check used one 1280 × 720 H.264 test pattern source, 30 frames at 3 fps. The browser call took 5,547.05 ms across those frames.
+
+| Field | What happened | Total (ms) |
+| --- | --- | ---: |
+| `renderPreparation` | Set up the camera and frame, create reachable layers, convert pictures and mark textures for upload | 104.30 |
+| `graphDraw` | Traverse the graph and issue Three.js draw calls, including lazy setup | 125.00 |
+| `pngCapture` | Capture the canvas as PNG and extract the base64 payload | 509.80 |
+| `browserBridgeAndSerialization` | Remaining time including plan and picture transfer, dispatch, PNG serialization and return, and other unmeasured overhead | 4,807.95 |
+
+The residual accounted for about 87% of the synthetic browser call. It cannot isolate transfer time or distinguish the cost of sending pictures from returning the PNG. WebGL also queues work asynchronously. The draw timer observes CPU wall time, and capture may include waiting for GPU work. A new documentary sample would be needed to see which part dominates that graph.
 
 ## Design questions to study next
 

@@ -107,7 +107,8 @@ export function resetLayers() {
   targets.clear();
 }
 
-export async function draw(plan) {
+export async function draw(plan, timings) {
+  const preparationStarted = timings && performance.now();
   const { width, height } = plan.settings;
   if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
     renderer.setSize(width, height, false);
@@ -242,12 +243,20 @@ export async function draw(plan) {
     renderer.setRenderTarget(destination);
     renderer.render(scene, camera);
   }
+  const drawStarted = timings && performance.now();
   paint(plan.output, null);
+  if (timings) {
+    timings.graphDraw = performance.now() - drawStarted;
+    timings.renderPreparation = drawStarted - preparationStarted;
+  }
 }
 
-export async function render(plan) {
-  await draw(plan);
+export async function render(plan, timings) {
+  await draw(plan, timings);
+  const captureStarted = timings && performance.now();
   const png = renderer.domElement.toDataURL('image/png');
   if (!png.startsWith('data:image/png;')) throw new Error('PNG capture failed');
-  return png.split(',')[1];
+  const payload = png.split(',')[1];
+  if (timings) timings.pngCapture = performance.now() - captureStarted;
+  return payload;
 }

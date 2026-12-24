@@ -90,6 +90,15 @@ test('render and mux an inclusive fractional-rate range with audio omission and 
     muxer: { ...original.muxer, id: 'fixture-muxer' } });
   const result = await render(graph, file, 2, 10, 'out.mp4', false, false, true, tools);
   const receipt = JSON.parse(readFileSync(result.receipt));
+  const { phaseMilliseconds, webglRenderBreakdownMilliseconds: parts } = receipt.performance;
+  assert.deepEqual(parts, result.performance.webglRenderBreakdownMilliseconds);
+  let browserTotal = 0;
+  for (const key of ['renderPreparation', 'graphDraw', 'pngCapture', 'browserBridgeAndSerialization']) {
+    assert.ok(Number.isFinite(parts[key]) && parts[key] >= 0, key);
+    browserTotal += parts[key];
+  }
+  assert.ok(phaseMilliseconds.webglRender > 0);
+  assert.ok(Math.abs(browserTotal - phaseMilliseconds.webglRender) < 0.01);
   assert.equal(receipt.media.decoder, 'fixture-decoder');
   assert.equal(receipt.encoding.muxer, 'fixture-muxer');
   assert.deepEqual(result.audioOmitted, ['a','b']);

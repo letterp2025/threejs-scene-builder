@@ -46,6 +46,21 @@ node cli/main.js export scene.graph.json 0 89 render.mp4
 
 Range renders and video exports print stage and frame progress to stderr about once per second. The final result remains one JSON object on stdout. Press **Ctrl+C** to cancel after the current frame; the CLI removes the unfinished MP4 and exits with status 130. Outputs with a duration of at least 10 seconds also get a checkpointed `OUTPUT.performance.json` file next to the output. It records running, complete, failed or cancelled status, frame progress, elapsed time, average frame rate, estimated remaining time and phase timings. The regular render receipt includes a performance summary too. Media indexing is reported as a stage; its current synchronous FFprobe scan cannot report per-source progress while it runs.
 
+### Reading export timings
+
+Use `metrics` in the checkpoint file or `performance` in the receipt and CLI result. Both report cumulative milliseconds. `phaseMilliseconds.webglRender` measures the full Playwright call from Node. Its four parts appear alongside `phaseMilliseconds` in `webglRenderBreakdownMilliseconds`. Count the total only once when calculating frame cost.
+
+| Field | What the timer covers |
+| --- | --- |
+| `renderPreparation` | Frame size and camera setup, composition clocks, creation of reachable layers on first use, picture conversion and marking textures for upload. |
+| `graphDraw` | Graph traversal and Three.js draw calls, including render targets allocated and shaders set up during drawing. |
+| `pngCapture` | Capturing the canvas with `toDataURL('image/png')` and extracting the base64 payload. |
+| `browserBridgeAndSerialization` | Residual after subtracting the three browser durations from the full call. Includes plan and picture transfer, Playwright and browser dispatch, PNG serialization and return, and any unmeasured overhead. |
+
+WebGL can queue GPU work. `graphDraw` measures the time the CPU spends making the calls. If capture waits for the GPU to finish, that wait appears in `pngCapture`. The residual cannot isolate transfer speed. The CLI subtracts unrounded durations and floors the residual at zero to handle clock precision differences. Reported parts can differ slightly from the total due to rounding.
+
+For MP4 exports, `phaseMilliseconds.outputWrite` covers converting the returned PNG to a buffer and writing it to FFmpeg, including any wait for pipe capacity. FFmpeg encodes and muxes concurrently with the frame loop. `encodeAndVerify` covers the remaining work after the last write, output verification and the final rename.
+
 ## Grain patches
 
 For a still, add one element to a new scene. It has no animation until you add a clip.

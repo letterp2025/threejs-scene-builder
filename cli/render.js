@@ -97,6 +97,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     outputWrite: 0,
     encodeAndVerify: 0
   };
+  const browserMs = { renderPreparation: 0, graphDraw: 0, pngCapture: 0 };
   let completedFrames = 0;
   let frameLoopStarted = null;
   let frameLoopEnded = null;
@@ -130,13 +131,22 @@ export async function render(graph, file, start, end, destination, inline, seque
     const elapsedMs = now - totalStarted;
     const frameLoopMs = frameLoopStarted === null ? 0 : (frameLoopEnded ?? now) - frameLoopStarted;
     const averageFramesPerSecond = frameLoopMs > 0 ? completedFrames / (frameLoopMs / 1000) : null;
+    const { renderPreparation, graphDraw, pngCapture } = browserMs;
+    // Subtract durations before rounding. The browser clock can have coarser precision than Node's.
+    const residual = phaseMs.webglRender - renderPreparation - graphDraw - pngCapture;
     return {
       totalElapsedSeconds: rounded(elapsedMs / 1000),
       frameLoopSeconds: rounded(frameLoopMs / 1000),
       averageFramesPerSecond: averageFramesPerSecond === null ? null : rounded(averageFramesPerSecond),
       averageFrameMilliseconds: completedFrames ? rounded(frameLoopMs / completedFrames) : null,
       completedFrames,
-      phaseMilliseconds: Object.fromEntries(Object.entries(phaseMs).map(([key, value]) => [key, rounded(value)]))
+      phaseMilliseconds: Object.fromEntries(Object.entries(phaseMs).map(([key, value]) => [key, rounded(value)])),
+      webglRenderBreakdownMilliseconds: {
+        renderPreparation: rounded(renderPreparation),
+        graphDraw: rounded(graphDraw),
+        pngCapture: rounded(pngCapture),
+        browserBridgeAndSerialization: rounded(Math.max(0, residual))
+      }
     };
   }
 
@@ -270,8 +280,15 @@ export async function render(graph, file, start, end, destination, inline, seque
       phaseMs.sourceDecode += performance.now() - decodeStarted;
       throwIfCancelled();
       const renderStarted = performance.now();
-      const png = await page.evaluate(p => window.draw(p), plan);
+      const { png, timings } = await page.evaluate(async p => {
+        const timings = {};
+        const png = await window.draw(p, timings);
+        return { png, timings };
+      }, plan);
       phaseMs.webglRender += performance.now() - renderStarted;
+      browserMs.renderPreparation += timings.renderPreparation;
+      browserMs.graphDraw += timings.graphDraw;
+      browserMs.pngCapture += timings.pngCapture;
       const outputStarted = performance.now();
       if (inline) return { png, frame };
       if (writer) await writer.write(Buffer.from(png, 'base64'));

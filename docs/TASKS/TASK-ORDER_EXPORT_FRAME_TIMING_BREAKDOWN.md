@@ -1,6 +1,6 @@
 # Task Order: Export Frame Timing Breakdown
 
-**Status:** Ready for implementation
+**Status:** Implemented and verified
 
 **Created:** 2026-12-24
 **Owner:** Three.js Scene Builder CLI and browser renderer
@@ -102,6 +102,15 @@ Run the existing focused video-render checks and one short synthetic export if n
 - The bridge/serialization field is labelled as a residual, not pure data-transfer time.
 - A short synthetic export completes with valid output and populated timing fields.
 - Relevant CLI checks pass; `git diff --check` passes; staged files are limited to implementation and documentation changes for this task.
+
+## Verification results
+
+The CLI now writes `webglRenderBreakdownMilliseconds` alongside `phaseMilliseconds` in checkpoint metrics, receipt performance and the CLI result. The four durations subdivide the existing `webglRender` total. The browser's `render(plan)` still returns a base64 PNG string.
+
+- The focused video and effects checks passed. The fractional-rate export check now verifies finite, non-negative durations and compares their sum with the browser total.
+- A temporary 1280 × 720 test pattern export produced a verified H.264 MP4 with 30 frames at 3 fps. The running checkpoint at 25 frames and the final report both reconciled with their respective browser totals. The final breakdown matched the receipt and CLI result.
+- The synthetic browser total was 5,547.05 ms. Preparation took 104.30 ms, drawing 125.00 ms, PNG capture 509.80 ms and the residual 4,807.95 ms. The [study](../STUDY/NODE_BASED_MEDIA_BUILDER_FUTURE.md#measuring-the-browser-call) explains the limits of this measurement.
+- The temporary fixture and outputs were removed. The documentary was not rerun.
 
 ## Related documents
 
