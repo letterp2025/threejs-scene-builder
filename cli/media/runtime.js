@@ -89,7 +89,9 @@ function videoInputs(plan, graph) {
   return [...sources];
 }
 
-export function prepareMedia(plan, graph, tools = adapters(), capabilities) {
+export function prepareMedia(plan, graph, tools = adapters(), capabilities, options = {}) {
+  const pictureFormat = options.pictureFormat ?? 'base64';
+  check(pictureFormat === 'base64' || pictureFormat === 'rgba8', 'Unsupported picture format ' + pictureFormat);
   const inputs = videoInputs(plan, graph);
   let caps = capabilities;
   if (!caps && inputs.length) {
@@ -121,9 +123,9 @@ export function prepareMedia(plan, graph, tools = adapters(), capabilities) {
             const picture = await decoder.read(index, pts);
             check(picture.pts === pts && picture.data.length === picture.stride * picture.height,
               'Decoder returned the wrong picture or byte count');
-            // The caller owns the serialized copy. Decoder storage lasts until the next read.
-            const bytes = picture.data;
-            return { ...picture, data: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64') };
+            // Keep a private copy until the browser consumes it. Decoder storage can be reused on the next read.
+            const bytes = Buffer.from(picture.data);
+            return { ...picture, data: pictureFormat === 'rgba8' ? bytes : bytes.toString('base64') };
           } catch (e) { throw new Error(label + ' at project frame ' + frame + '. ' + e.message); }
         },
         close: () => decoder?.close()

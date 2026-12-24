@@ -88,7 +88,14 @@ test('render and mux an inclusive fractional-rate range with audio omission and 
     }
   },
     muxer: { ...original.muxer, id: 'fixture-muxer' } });
-  const result = await render(graph, file, 2, 10, 'out.mp4', false, false, true, tools);
+  const previousTransport = process.env.THREEJS_EXPORT_PICTURE_TRANSPORT;
+  process.env.THREEJS_EXPORT_PICTURE_TRANSPORT = 'loopback-rgba';
+  let result;
+  try { result = await render(graph, file, 2, 10, 'out.mp4', false, false, true, tools); }
+  finally {
+    if (previousTransport === undefined) delete process.env.THREEJS_EXPORT_PICTURE_TRANSPORT;
+    else process.env.THREEJS_EXPORT_PICTURE_TRANSPORT = previousTransport;
+  }
   const receipt = JSON.parse(readFileSync(result.receipt));
   const { phaseMilliseconds, webglRenderBreakdownMilliseconds: parts } = receipt.performance;
   assert.deepEqual(parts, result.performance.webglRenderBreakdownMilliseconds);
@@ -99,6 +106,9 @@ test('render and mux an inclusive fractional-rate range with audio omission and 
   }
   assert.ok(phaseMilliseconds.webglRender > 0);
   assert.ok(Math.abs(browserTotal - phaseMilliseconds.webglRender) < 0.01);
+  assert.equal(result.pictureTransport.selected, 'loopback-rgba');
+  assert.ok(result.pictureTransport.picturesServed > 0);
+  assert.deepEqual(receipt.pictureTransport, result.pictureTransport);
   assert.equal(receipt.media.decoder, 'fixture-decoder');
   assert.equal(receipt.encoding.muxer, 'fixture-muxer');
   assert.deepEqual(result.audioOmitted, ['a','b']);

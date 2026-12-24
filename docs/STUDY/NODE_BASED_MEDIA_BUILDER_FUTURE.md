@@ -2,7 +2,7 @@
 
 **Study started:** 2026-12-22
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 
 **Status:** Exploratory. This records a product direction and questions for later design work.
 
@@ -162,6 +162,19 @@ The five-minute reconstruction used 1280 × 720 at 30 fps (9,000 frames). We sto
 The browser call accounted for about 85% of the measured frame loop. The original report recorded only the total, so we cannot recover how much of those 159.2 seconds went to drawing, capture or moving data.
 
 The original report is `documentary-first-five-minutes.mp4.performance.json` beside the documentary project's render output.
+
+#### Incoming picture transport experiment
+
+A controlled export comparison then measured the first 300 frames of that documentary. The baseline used base64 picture payloads. The candidate sent raw RGBA pictures over a short-lived localhost endpoint. Both produced 300 frames at 1280 × 720, 30 fps, H.264.
+
+| Run | Frame loop | Total export | Indexing | Average frame rate |
+| --- | ---: | ---: | ---: | ---: |
+| Base64 baseline | 106.573 s | 183.457 s | 75.575 s | 2.815 fps |
+| Localhost RGBA | 41.354 s | 114.556 s | 72.002 s | 7.254 fps |
+
+The candidate reduced frame-loop time by 61.2% and total export time by 37.6%. It served 525 pictures (1.935 GB). Decoded RGBA pixels matched on the sampled opening, transition and ending checkpoints. Three paired synthetic fixture rounds showed similar throughput when no video source was present and clear gains with one or two simultaneous video sources. The focused test suite passed 22 tests.
+
+This is one documentary pair in one run order. A reverse-order repeat is still needed to check run-order effects. The improvement isolates picture transfer as an important cost, but the roughly 72-second media-indexing stage remains. The export task order tracks the repeat and follow-up study: [faster video exports](../TASKS/TASK-ORDER_EXPORT_FRAME_THROUGHPUT.md).
 
 #### Measuring the browser call
 

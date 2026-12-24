@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { adapters, prepareMedia } from './media/runtime.js';
 import { exportProfile, startExport } from './media/export.js';
+import { createPictureTransport } from './media/picture-transport.js';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './graph.js';
@@ -36,7 +37,8 @@ export function browserPath() {
     '/usr/bin/chromium', chromium.executablePath()].find(path => existsSync(path));
 }
 
-export async function openPage(browser, plan) {
+export async function openPage(browser, plan, pictureTransport = null) {
+  const rendererOrigin = pictureTransport?.origin ?? 'http://localhost';
   const page = await browser.newPage();
   const files = new Map([
     ['/three.js', fileURLToPath(import.meta.resolve('three'))],
@@ -45,10 +47,14 @@ export async function openPage(browser, plan) {
   ]);
   for (const op of plan.operations) if (op.asset && op.implementation !== 'videoSource')
     files.set('/assets/' + op.id, op.asset);
-  // Fulfill only local dependencies for this graph. No HTTP listener or network access.
+  // Fulfill local graph dependencies and the scoped loopback picture session, when enabled.
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin !== 'https://scene.invalid') return route.abort();
+    const method = route.request().method();
+    if (pictureTransport && url.origin === pictureTransport.origin &&
+        url.pathname.startsWith(pictureTransport.pathPrefix) && ['GET', 'OPTIONS'].includes(method))
+      return route.continue();
+    if (url.origin !== rendererOrigin) return route.abort();
     if (url.pathname === '/OBJLoader.js') return route.fulfill({ contentType: 'text/javascript', body: objLoaderSource() });
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Scene</title>' });
     const path = files.get(url.pathname);
@@ -57,13 +63,16 @@ export async function openPage(browser, plan) {
     return route.fulfill({ path, contentType: font ? 'font/' + font[1].toLowerCase() : path.endsWith('.js') ? 'text/javascript' :
       /\.obj$/i.test(path) ? 'text/plain' : /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' });
   });
-  await page.goto('https://scene.invalid/');
+  await page.goto(rendererOrigin + '/');
   await page.evaluate(async () => { window.draw = (await import('/render.js')).render; });
   return page;
 }
 
 export async function render(graph, file, start, end, destination, inline, sequence, movie = false, tools = adapters()) {
   const dir = dirname(file);
+  const requestedPictureTransport = movie ? (process.env.THREEJS_EXPORT_PICTURE_TRANSPORT ?? 'loopback-rgba') : 'base64';
+  check(['base64', 'loopback-rgba'].includes(requestedPictureTransport),
+    'THREEJS_EXPORT_PICTURE_TRANSPORT must be base64 or loopback-rgba');
   const totalStarted = performance.now();
   const initialBuildStarted = performance.now();
   const first = build(graph, dir, start);
@@ -89,6 +98,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     initialGraphBuild: initialBuildMs,
     exportPreflight: 0,
     mediaIndexing: 0,
+    pictureTransportSetup: 0,
     browserLaunch: 0,
     pageSetup: 0,
     graphEvaluation: 0,
@@ -106,6 +116,9 @@ export async function render(graph, file, start, end, destination, inline, seque
   let writer;
   let browser;
   let media;
+  let pictureTransport;
+  let pictureFetchMilliseconds = 0;
+  let pictureTransportFallbackReason = null;
   let statusTimer;
   const runStartedAt = new Date().toISOString();
   const report = performanceFile ? {
@@ -146,6 +159,15 @@ export async function render(graph, file, start, end, destination, inline, seque
         graphDraw: rounded(graphDraw),
         pngCapture: rounded(pngCapture),
         browserBridgeAndSerialization: rounded(Math.max(0, residual))
+      },
+      pictureTransport: {
+        requested: requestedPictureTransport,
+        selected: pictureTransport ? 'loopback-rgba' : 'base64',
+        fallbackReason: pictureTransportFallbackReason,
+        setupMilliseconds: rounded(phaseMs.pictureTransportSetup),
+        fetchWaitMilliseconds: rounded(pictureFetchMilliseconds),
+        browserCallOverlap: pictureTransport ? 'fetch wait is included in webglRender and its bridge/serialization residual' : null,
+        ...(pictureTransport?.metrics() ?? {})
       }
     };
   }
@@ -166,6 +188,7 @@ export async function render(graph, file, start, end, destination, inline, seque
         rounded((totalFrames - completedFrames) / metrics.averageFramesPerSecond) : null
     };
     report.metrics = metrics;
+    report.pictureTransport = metrics.pictureTransport;
     if (error) report.error = error;
     if (status === 'complete' || status === 'failed' || status === 'cancelled') report.finishedAt = report.updatedAt;
     writeFileSync(performanceFile, JSON.stringify(report, null, 2) + '\n');
@@ -242,9 +265,19 @@ export async function render(graph, file, start, end, destination, inline, seque
     phaseMs.exportPreflight = performance.now() - preflightStarted;
     throwIfCancelled();
 
+    if (movie && requestedPictureTransport === 'loopback-rgba') {
+      const transportStarted = performance.now();
+      emitStatus('starting local picture transport', true);
+      try { pictureTransport = await createPictureTransport(); }
+      catch (error) { pictureTransportFallbackReason = error.message; }
+      phaseMs.pictureTransportSetup = performance.now() - transportStarted;
+      throwIfCancelled();
+    }
+
     emitStatus('indexing source media', true);
     const mediaStarted = performance.now();
-    media = prepareMedia(first, graph, tools, caps);
+    media = prepareMedia(first, graph, tools, caps,
+      { pictureFormat: pictureTransport ? 'rgba8' : 'base64' });
     phaseMs.mediaIndexing = performance.now() - mediaStarted;
     throwIfCancelled();
 
@@ -257,7 +290,7 @@ export async function render(graph, file, start, end, destination, inline, seque
 
     emitStatus('preparing graph renderer', true);
     const pageSetupStarted = performance.now();
-    const page = await openPage(browser, first);
+    const page = await openPage(browser, first, pictureTransport);
     phaseMs.pageSetup = performance.now() - pageSetupStarted;
     if (movie) writer = startExport(output, profile, tools);
     frameLoopStarted = performance.now();
@@ -276,15 +309,38 @@ export async function render(graph, file, start, end, destination, inline, seque
         op.asset = '/assets/' + op.id;
       }
       const decodeStarted = performance.now();
-      plan.pictures = await media.frames(frame);
+      const pictures = await media.frames(frame);
+      const pictureReferences = pictureTransport ? pictureTransport.setFrame(frame, pictures) : [];
+      if (!pictureTransport) plan.pictures = pictures;
       phaseMs.sourceDecode += performance.now() - decodeStarted;
       throwIfCancelled();
       const renderStarted = performance.now();
-      const { png, timings } = await page.evaluate(async p => {
-        const timings = {};
-        const png = await window.draw(p, timings);
-        return { png, timings };
-      }, plan);
+      let result;
+      try {
+        result = await page.evaluate(async ({ plan: p, pictureReferences: references }) => {
+          let fetchWaitMilliseconds = 0;
+          if (references.length) {
+            const fetchStarted = performance.now();
+            const entries = await Promise.all(references.map(async reference => {
+              const response = await fetch(reference.url, { cache: 'no-store' });
+              if (!response.ok) throw new Error('Raw picture request failed for ' + reference.id);
+              const data = await response.arrayBuffer();
+              if (data.byteLength !== reference.byteLength)
+                throw new Error('Raw picture byte count mismatch for ' + reference.id);
+              return [reference.id, { ...reference, data }];
+            }));
+            fetchWaitMilliseconds = performance.now() - fetchStarted;
+            p.pictures = Object.fromEntries(entries);
+          }
+          const timings = {};
+          const png = await window.draw(p, timings);
+          return { png, timings, fetchWaitMilliseconds };
+        }, { plan, pictureReferences });
+      } finally {
+        pictureTransport?.clearFrame(frame);
+      }
+      const { png, timings } = result;
+      pictureFetchMilliseconds += result.fetchWaitMilliseconds;
       phaseMs.webglRender += performance.now() - renderStarted;
       browserMs.renderPreparation += timings.renderPreparation;
       browserMs.graphDraw += timings.graphDraw;
@@ -308,7 +364,8 @@ export async function render(graph, file, start, end, destination, inline, seque
     writer = null;
     const performanceSummary = snapshot();
     const outputReport = { output, start, end, browser: browser.version(), plan: first, graph,
-      media: media.diagnostics, encoding, performance: performanceSummary, performanceFile };
+      media: media.diagnostics, pictureTransport: performanceSummary.pictureTransport,
+      encoding, performance: performanceSummary, performanceFile };
     writeFileSync(receipt, JSON.stringify(outputReport, null, 2) + '\n');
     if (report) {
       addPerformanceSample();
@@ -316,6 +373,7 @@ export async function render(graph, file, start, end, destination, inline, seque
     }
     emitStatus('complete', true);
     return { output, receipt, start, end, plan: first, encoding,
+      pictureTransport: performanceSummary.pictureTransport,
       performance: performanceSummary, performanceFile,
       audioOmitted: media.diagnostics.sources.filter(s => s.audioOmitted).map(s => s.id) };
   } catch (error) {
@@ -330,6 +388,6 @@ export async function render(graph, file, start, end, destination, inline, seque
   } finally {
     clearInterval(statusTimer);
     process.off('SIGINT', onInterrupt);
-    await Promise.all([writer?.abort(), media?.close(), browser?.close()]);
+    await Promise.all([writer?.abort(), media?.close(), browser?.close(), pictureTransport?.close()]);
   }
 }

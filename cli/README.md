@@ -61,6 +61,8 @@ WebGL can queue GPU work. `graphDraw` measures the time the CPU spends making th
 
 For MP4 exports, `phaseMilliseconds.outputWrite` covers converting the returned PNG to a buffer and writing it to FFmpeg, including any wait for pipe capacity. FFmpeg encodes and muxes concurrently with the frame loop. `encodeAndVerify` covers the remaining work after the last write, output verification and the final rename.
 
+MP4 export sends decoded video pictures to Chromium through a short-lived localhost RGBA transport by default. Set `THREEJS_EXPORT_PICTURE_TRANSPORT=base64` to use the reference transport for comparison. The performance report records the requested and selected transport, setup time, bytes and pictures served, and browser fetch wait. Fetch wait overlaps the `webglRender` call and is already included in that phase. If localhost transport setup fails, the export falls back to base64 and records why; an error while serving a frame fails the export. PNG sequence renders continue to use base64 in the browser call.
+
 ## Grain patches
 
 For a still, add one element to a new scene. It has no animation until you add a clip.

@@ -33,7 +33,7 @@ try {
     windowsHide: true, stdio: 'inherit', env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: profile,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port }
   });
-  const endpoint = 'http://127.0.0.1:' + port;
+  const endpoint = 'http://localhost:' + port;
   for (let i=0; i<100; i++) {
     await delay(150);
     try { if ((await fetch(endpoint + '/json/version')).ok) break; } catch {}

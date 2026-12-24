@@ -32,7 +32,16 @@ function updateVideo(layer, op, picture) {
   const texture = slot.value;
   texture.flipY = true;
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.image.data = !picture ? new Uint8Array(4) : Uint8Array.fromBase64
+  if (!picture) texture.image.data = new Uint8Array(4);
+  else if (picture.data instanceof ArrayBuffer) {
+    if (picture.data.byteLength !== picture.stride * picture.height)
+      throw new Error('Invalid raw frame byte count for ' + op.id);
+    texture.image.data = new Uint8Array(picture.data);
+  } else if (picture.data instanceof Uint8Array) {
+    if (picture.data.byteLength !== picture.stride * picture.height)
+      throw new Error('Invalid raw frame byte count for ' + op.id);
+    texture.image.data = picture.data;
+  } else texture.image.data = Uint8Array.fromBase64
     ? Uint8Array.fromBase64(picture.data) : Uint8Array.from(atob(picture.data), c => c.charCodeAt(0));
   texture.needsUpdate = true;
 }

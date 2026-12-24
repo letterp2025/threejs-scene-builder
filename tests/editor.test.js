@@ -35,7 +35,7 @@ async function editor(t, { initialGraph, rejectSuggestions = false } = {}) {
         child.on('pageerror', e => errors.push(e.message));
         await child.addInitScript(config => { window.__SCENE_PANEL__ = config; }, { id: panel, token });
         children.set(panel, child);
-        await child.goto('https://editor.invalid/');
+        await child.goto('http://localhost/');
       } else if (action === 'close') {
         await children.get(panel)?.close();
         children.delete(panel);
@@ -67,11 +67,11 @@ async function editor(t, { initialGraph, rejectSuggestions = false } = {}) {
   });
   await page.addInitScript(() => { window.__TAURI__ = { core: { invoke: window.invoke } }; });
   const csp = JSON.parse(readFileSync('gui/src-tauri/tauri.conf.json', 'utf8')).app.security.csp;
-  await page.context().route('https://editor.invalid/**', route => {
+  await page.context().route('http://localhost/**', route => {
     const path = new URL(route.request().url()).pathname.slice(1) || 'index.html';
     return route.fulfill({ path: join('gui/dist', path), headers:{ 'Content-Security-Policy': csp } });
   });
-  await page.goto('https://editor.invalid/');
+  await page.goto('http://localhost/');
   const click = selector => page.locator(selector).click();
   const idle = () => page.waitForSelector('body:not([aria-busy])');
   const command = async id => { await click('#file'); await click('#' + id); await idle(); };

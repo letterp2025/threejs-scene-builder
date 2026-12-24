@@ -1,6 +1,6 @@
 # Task order for faster video exports
 
-**Status** — Planned. Benchmark and implementation pending.
+**Status** — Implemented and focused checks pass. One reversed-order documentary comparison remains before the study is fully closed.
 
 **Created** — 2026-12-24
 
@@ -11,6 +11,29 @@
 Reduce the time it takes to export an MP4 at the requested resolution, frame rate and quality. Start with the first ten seconds of the documentary. Measure how much time the CLI spends sending source pictures to Chromium and returning finished frames. Optimize the largest confirmed cost first.
 
 The proposed first milestone is **25% less frame loop time** for the same 300 frames. That would mean about 3.7 rendered frames per second if the new baseline matches the historical 2.78 fps. Use the new paired runs to judge the gain. Record total export time separately so a slower startup or finalization stays visible.
+
+## Execution update — 2026-12-24
+
+The incoming picture payload was the dominant cost in the measured video fixture. MP4 export now defaults to a short-lived localhost RGBA transport. Chromium fetches only the current frame's pictures as binary data, while the existing base64 path remains available with `THREEJS_EXPORT_PICTURE_TRANSPORT=base64`. If the transport cannot start, export records the reason and uses base64; an error after a frame begins fails that export. The performance report and receipt identify the selected path, setup time, bytes served, picture count and browser fetch wait. Fetch wait is included in `webglRender`, so it is not an additional phase to sum.
+
+| Documentary opening run | Frame loop | Overall export | Media indexing | Result |
+| --- | ---: | ---: | ---: | --- |
+| Base64 baseline | 106.573 s (2.815 fps) | 183.457 s | 75.575 s | 300 frames, 1280 × 720, 30 fps H.264 |
+| Localhost RGBA candidate | 41.354 s (7.254 fps) | 114.556 s | 72.002 s | Same output settings and frame count |
+
+This first pair reduced frame-loop time by 61.2% and overall export time by 37.6%. The candidate served 1.935 GB across 525 picture requests. Decoded RGBA pixels matched the baseline at frames 0, 10, 11, 12, 120, 235, 236 and 299. FFprobe confirmed 300 ordered frames. This is one documentary pair; rerun in reverse order to check for run-order effects before closing the order.
+
+Three paired 720p fixture rounds also completed. Median frame-loop rates were 54.054 vs 51.107 fps (base64 vs localhost RGBA) with no video, 6.206 vs 16.009 fps with one video, and 3.276 vs 10.453 fps with two videos. The still-only fixture showed no improvement, as expected. The video fixtures support the incoming-picture transport hypothesis.
+
+The focused suite completed with 22 passing tests, including transport access checks, editor localhost routing, video export receipt reporting and encoder-failure cleanup. `git diff --check` passed. Media indexing remains around 72 seconds for this short range and is the next measured cost to study; indexing changes are outside this implementation.
+
+The experiment uses a local-only `localhost` browser origin. The browser still needs a URL scheme internally to establish its origin; no public website or external service is involved.
+
+### Remaining work
+
+1. Repeat the documentary comparison in reverse order with fresh outputs and the same graph, browser, FFmpeg settings and machine.
+2. Recheck the same decoded frames and FFprobe metadata, then update this order and the study with the second pair.
+3. If the repeated pair confirms the gain, close this task order. Study the remaining media indexing cost separately.
 
 ## Findings and working hypothesis
 
@@ -62,7 +85,7 @@ Record active picture count, raw bytes, base64 lengths, approximate plan size an
 
 1. Add an internal export option for raw pictures in `cli/media/runtime.js`. Preserve the current base64 path as the reference. Keep presentation timestamps, composition clocks, dimensions, stride, orientation and color handling identical.
 2. Prototype a temporary loopback HTTP endpoint owned by the export process. Serve only the current frame's buffers. Let Chromium fetch them as `ArrayBuffer` values and pass typed views to `updateVideo`. Keep Playwright for control and metadata. The installed Playwright implementation converts buffers passed to `route.fulfill` to base64, so that shortcut would retain a conversion we want to measure.
-3. Bind to an ephemeral port on 127.0.0.1. Restrict the existing page route to the exact session endpoint alongside its local assets, allow only the renderer origin, use a random session token and disable caching. Verify the browser's origin and request restrictions with the actual renderer page. Reject unrelated requests, old frame IDs and incorrect byte counts. Never serve file paths or log tokens.
+3. Bind to an ephemeral port on localhost. Restrict the existing page route to the exact session endpoint alongside its local assets, allow only the renderer origin, use a random session token and disable caching. Verify the browser's origin and request restrictions with the actual renderer page. Reject unrelated requests, old frame IDs and incorrect byte counts. Never serve file paths or log tokens.
 4. Allow one frame in flight. Hold decoder storage until the browser consumes it, then release it before the next read. Clear inactive inputs. Close the endpoint and release buffers on success, cancellation, browser failure and encoder failure. Keep the existing path available when setup is unavailable and record which path ran. Fail clearly on a mid-frame error.
 5. Measure the full frame loop including any work moved outside `page.evaluate`. Preserve existing timing definitions. Report new waits separately with their overlap identified. A smaller browser residual alone does not establish a speedup.
 
